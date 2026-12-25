@@ -1,5 +1,5 @@
 fn main() {
-    // Re-run only if embedded icon assets change (self-contained inside imew-rs/)
+    // Re-run only if embedded icon assets change (self-contained at the repository root)
     println!("cargo:rerun-if-changed=assets/imew-logo.ico");
     println!("cargo:rerun-if-changed=assets/imew-logo.png");
 

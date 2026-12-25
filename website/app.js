@@ -195,7 +195,7 @@
     [0, 0, 0, 1, 1, 0, 0, 0],
   ];
 
-  /* Agent hooks data matching imew-rs CLI & log monitors */
+  /* Agent hooks data matching iMew CLI & log monitors */
   const AGENTS = {
     claude: {
       name: "Claude Code",

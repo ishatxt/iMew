@@ -1,0 +1,13 @@
+# Rust build artifacts
+/target/
+/dist/
+*.tar.gz
+*.AppImage
+
+# Local runtime config / logs / editor backups
+.imew-config/
+*.log
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
