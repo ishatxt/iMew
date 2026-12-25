@@ -35,6 +35,8 @@ pub struct ImewApp {
     started_at: Instant,
     last_frame: Instant,
     initialized_passthrough: bool,
+    last_focused: bool,
+    next_topmost_refresh: Instant,
 }
 
 impl ImewApp {
@@ -74,6 +76,10 @@ impl ImewApp {
             started_at: now,
             last_frame: now,
             initialized_passthrough: false,
+            last_focused: true,
+            // Re-apply after the window is mapped: Xfwm4 ignores the pre-map
+            // always-on-top message sent during window creation.
+            next_topmost_refresh: now + Duration::from_millis(350),
         };
 
         if !app._input_hook.status().active {
@@ -292,6 +298,18 @@ impl eframe::App for ImewApp {
         let time_sec = now.duration_since(self.started_at).as_secs_f64();
 
         self.drain_events(ctx);
+
+        // Keep the overlay above normal windows even when another app is active.
+        // Re-assert after mapping, on focus loss, and periodically as a safety net.
+        let focused = ctx.input(|i| i.viewport().focused).unwrap_or(true);
+        let focus_lost = self.last_focused && !focused;
+        self.last_focused = focused;
+        if now >= self.next_topmost_refresh || focus_lost {
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                egui::viewport::WindowLevel::AlwaysOnTop,
+            ));
+            self.next_topmost_refresh = now + Duration::from_millis(1500);
+        }
 
         let (play_complete, play_alert) = self.state.tick(dt);
         if play_complete {

@@ -395,6 +395,7 @@ pub struct AppState {
     pub purr_until: Option<Instant>,
     pub last_drag_ended_at: Option<Instant>,
     pub drag_stretch_t: f32,
+    pub drag_jiggling: bool,
     pub cursor_dx: f32,
     pub cursor_dy: f32,
     pub tracking_pupil: (f32, f32),
@@ -468,6 +469,7 @@ impl AppState {
             purr_until: None,
             last_drag_ended_at: None,
             drag_stretch_t: 0.0,
+            drag_jiggling: false,
             cursor_dx: 0.0,
             cursor_dy: 0.0,
             tracking_pupil: (0.0, 0.0),
@@ -747,7 +749,7 @@ impl AppState {
                 self.hunting_until = None;
                 self.pose = CatPose::Idle;
             }
-        } else if self.drag_stretch_t > 0.001 {
+        } else if self.drag_stretch_t.abs() > 0.001 || self.drag_jiggling {
             self.pose = CatPose::DragStretch;
         } else {
             self.pose = CatPose::Idle;

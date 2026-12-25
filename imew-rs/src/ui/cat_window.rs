@@ -49,6 +49,8 @@ pub struct CatWindowUi {
     last_global_pet_phys: Option<(f64, f64)>,
     cat_texture: Option<TextureHandle>,
     heart_texture: Option<TextureHandle>,
+    drag_release_guard: bool,
+    drag_stretch_vel: f32,
 }
 
 impl Default for CatWindowUi {
@@ -79,6 +81,8 @@ impl CatWindowUi {
             last_global_pet_phys: None,
             cat_texture: None,
             heart_texture: None,
+            drag_release_guard: false,
+            drag_stretch_vel: 0.0,
         }
     }
 
@@ -93,6 +97,7 @@ impl CatWindowUi {
         input_hook_active: bool,
     ) {
         let now = Instant::now();
+        let mut reset_egui_pointer = false;
 
         // Keep transparent window tightly sized to the selected pet size + bubble headroom
         let pet_size = state.settings.pet_size.clamp(60.0, 240.0);
@@ -104,6 +109,7 @@ impl CatWindowUi {
         }
 
         // Focused-window keyboard / scroll fallback (complements global `rdev` hook)
+        let screen_rect = ctx.screen_rect();
         ctx.input(|i| {
             if !state.editing_cat_name && !state.editing_user_name && !state.editing_fixed_message {
                 if i.events
@@ -117,24 +123,42 @@ impl CatWindowUi {
                 }
             }
             if let Some(pos) = i.pointer.hover_pos() {
-                let rect = ctx.screen_rect();
-                let center = Pos2::new(rect.center().x, rect.top() + rect.height() * 0.42);
+                let center = Pos2::new(
+                    screen_rect.center().x,
+                    screen_rect.top() + screen_rect.height() * 0.42,
+                );
                 state.cursor_dx = pos.x - center.x;
                 state.cursor_dy = pos.y - center.y;
             }
         });
 
-        // Smooth drag-stretch interpolation (matches stretch-start <-> stretch-end)
+        // Smooth drag-stretch while held; underdamped spring settle gives a
+        // lively little leg/body jiggle after the cat is placed.
         if self.dragging_cat {
             self.drag_elapsed += dt;
+            self.drag_stretch_vel = 0.0;
             state.drag_stretch_t = (state.drag_stretch_t + dt * 5.0).min(1.0);
+            state.drag_jiggling = true;
         } else {
             self.drag_elapsed = 0.0;
-            if state.drag_stretch_t > 0.001 {
-                state.drag_stretch_t = (state.drag_stretch_t - dt * 6.5).max(0.0);
-                if state.drag_stretch_t <= 0.001 {
+            if state.drag_stretch_t.abs() > 0.001 || self.drag_stretch_vel.abs() > 0.01 {
+                let stiffness = 140.0_f32;
+                let damping = 11.0_f32;
+                let accel =
+                    -stiffness * state.drag_stretch_t - damping * self.drag_stretch_vel;
+                self.drag_stretch_vel += accel * dt;
+                state.drag_stretch_t += self.drag_stretch_vel * dt;
+                state.drag_jiggling = true;
+                if state.drag_stretch_t.abs() < 0.006
+                    && self.drag_stretch_vel.abs() < 0.05
+                {
                     state.drag_stretch_t = 0.0;
+                    self.drag_stretch_vel = 0.0;
+                    state.drag_jiggling = false;
                 }
+            } else {
+                state.drag_stretch_t = 0.0;
+                state.drag_jiggling = false;
             }
         }
 
@@ -252,9 +276,32 @@ impl CatWindowUi {
                 ctx.set_cursor_icon(egui::CursorIcon::Grab);
             }
 
+            // When the global hook is active, trust its real button state over egui's
+            // pointer state, which can lag or be swallowed during a WM compositor drag.
+            let physical_primary_down = if input_hook_active {
+                state.global_primary_down
+            } else {
+                pointer_down
+            };
+            if self.drag_release_guard {
+                let guard_expired = state
+                    .last_drag_ended_at
+                    .map(|t| now.duration_since(t) > Duration::from_millis(120))
+                    .unwrap_or(true);
+                if (!pointer_down && !state.global_primary_down)
+                    || (!state.global_primary_down && guard_expired)
+                {
+                    self.drag_release_guard = false;
+                }
+            }
+
             // ── Drag Threshold (> 4px) + StartDrag + OuterPosition fallback ──
             if !self.dragging_cat {
-                if pointer_down && state.stretch_started_at.is_none() && !on_rem_press {
+                if physical_primary_down
+                    && !self.drag_release_guard
+                    && state.stretch_started_at.is_none()
+                    && !on_rem_press
+                {
                     if let Some(origin) = pointer_press_origin {
                         if self.pending_drag.is_none() && cat_hit_rect.contains(origin) {
                             self.pending_drag = Some(PendingDrag {
@@ -299,6 +346,8 @@ impl CatWindowUi {
                         };
                         self.dragging_cat = true;
                         self.drag_elapsed = 0.0;
+                        self.drag_stretch_vel = 0.0;
+                        state.drag_jiggling = true;
                         self.drag_start_win_pos = press_win.or_else(|| outer_opt.map(|r| r.min));
                         self.drag_start_cursor_phys = press_global.or(state.global_cursor_pos);
                         self.drag_start_local = Some(press_local);
@@ -373,15 +422,27 @@ impl CatWindowUi {
                     }
                 }
 
-                let released = if self.drag_saw_global_down {
+                let released = if state.global_primary_down {
+                    false
+                } else if self.drag_saw_global_down {
                     // When rdev sees the real hardware button state, trust it over synthetic
                     // X11 WM-grab LeaveNotify/ButtonRelease events emitted during StartDrag.
-                    !state.global_primary_down
+                    true
+                } else if input_hook_active {
+                    // Wait briefly for a delayed rdev press before considering an egui-only end.
+                    self.drag_elapsed > 0.2 && (cat_resp.drag_stopped() || !pointer_down)
                 } else {
                     cat_resp.drag_stopped() || (self.drag_elapsed > 0.12 && !pointer_down)
                 };
                 if released {
                     self.dragging_cat = false;
+                    self.pending_drag = None;
+                    self.drag_release_guard = true;
+                    if pointer_down {
+                        // Xfwm4/Cinnamon compositor drags can swallow the X11 button
+                        // release, leaving egui stuck in `primary_down` forever.
+                        reset_egui_pointer = true;
+                    }
                     self.drag_elapsed = 0.0;
                     self.drag_saw_global_down = false;
                     self.wm_drag_moved = false;
@@ -396,13 +457,24 @@ impl CatWindowUi {
             }
 
             // ── Primary Click & Double-Click Reactions (only when not dragging) ──
-            if !self.dragging_cat && !on_rem_press && state.stretch_started_at.is_none() {
+            let post_drag_guard = state
+                .last_drag_ended_at
+                .map(|t| now.duration_since(t) < Duration::from_millis(350))
+                .unwrap_or(false);
+            if !self.dragging_cat
+                && !on_rem_press
+                && state.stretch_started_at.is_none()
+                && !post_drag_guard
+            {
                 let vol = state.settings.task_complete_sound_volume;
                 if cat_resp.double_clicked() {
                     state.purring = false;
                     state.purr_until = None;
                     self.purr_from_click = false;
                     audio.set_purring(false);
+                    state.drag_stretch_t = 0.0;
+                    state.drag_jiggling = false;
+                    self.drag_stretch_vel = 0.0;
                     state.trigger_jump();
                     if vol > 0.0 {
                         audio.play_completion_meow(vol);
@@ -416,6 +488,9 @@ impl CatWindowUi {
                     state.press_until = None;
                     state.scroll_until = None;
                     state.hunting_until = None;
+                    state.drag_stretch_t = 0.0;
+                    state.drag_jiggling = false;
+                    self.drag_stretch_vel = 0.0;
                     state.pose = CatPose::Idle;
                     state.purring = true;
                     self.purr_from_click = true;
@@ -618,10 +693,6 @@ impl CatWindowUi {
             }
 
             // Context menu on right-click (suppressed right after finishing a drag, matching JS 350ms guard)
-            let post_drag_guard = state
-                .last_drag_ended_at
-                .map(|t| now.duration_since(t) < Duration::from_millis(350))
-                .unwrap_or(false);
             if !self.dragging_cat && !post_drag_guard {
                 cat_resp.context_menu(|ui| {
                     self.build_context_menu(ctx, ui, state, event_tx, input_hook_active);
@@ -675,6 +746,12 @@ impl CatWindowUi {
 
         // Inline editors & Reminder Panel
         self.show_inline_dialogs(ctx, state, audio);
+
+        if reset_egui_pointer {
+            ctx.input_mut(|i| {
+                i.pointer = Default::default();
+            });
+        }
     }
 
     fn build_context_menu(

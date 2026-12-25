@@ -269,7 +269,7 @@ pub fn render_cat_frame(state: &AppState, time_sec: f64) -> RenderedCat {
 
     match state.pose {
         CatPose::DragStretch => {
-            let t = state.drag_stretch_t.clamp(0.0, 1.0);
+            let t = state.drag_stretch_t.clamp(-0.22, 1.0);
             let mut cv = PixelCanvas::new(-20.0, 0.0, 80, 148);
             render_drag_stretch(&mut cv, t, &palette, &spot_maps);
             cv.apply_heat_overlay(heat_overlay);
