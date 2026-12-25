@@ -118,10 +118,13 @@ impl ImewApp {
                         self.state.global_cursor_pos = Some((x, y));
                         let outer = ctx.input(|i| i.viewport().outer_rect);
                         if let Some(rect) = outer {
+                            let ppp = ctx.pixels_per_point().max(1.0);
+                            let lx = (x as f32) / ppp;
+                            let ly = (y as f32) / ppp;
                             let cx = rect.center().x;
-                            let cy = rect.top() + rect.height() * 0.45;
-                            self.state.cursor_dx = x as f32 - cx;
-                            self.state.cursor_dy = y as f32 - cy;
+                            let cy = rect.top() + rect.height() * 0.42;
+                            self.state.cursor_dx = lx - cx;
+                            self.state.cursor_dy = ly - cy;
                         }
                     }
                     GlobalInputEvent::KeyRelease
@@ -252,8 +255,16 @@ impl eframe::App for ImewApp {
         }
 
         // Primary frameless, transparent, dynamically click-through Cat overlay viewport
-        self.cat_ui
-            .show(ctx, &mut self.state, &self.audio, &self.event_tx, time_sec);
+        let input_hook_active = self._input_hook.status().active;
+        self.cat_ui.show(
+            ctx,
+            &mut self.state,
+            &self.audio,
+            &self.event_tx,
+            time_sec,
+            dt,
+            input_hook_active,
+        );
 
         if let Some(tray) = &self.tray {
             tray.sync_state(
@@ -292,16 +303,9 @@ impl eframe::App for ImewApp {
             });
         }
 
-        // Low-CPU adaptive repaint: 60Hz while animating, 250ms while idle
-        // (global input, D-Bus tray, log monitors, and hook server wake immediately via `wake()`).
-        let animating = self.state.pose != crate::state::CatPose::Idle
-            || self.state.purring
-            || self.state.agent_thinking
-            || self.state.current_heat > 0.01
-            || self.state.stretching_heat > 0.01
-            || self.state.pomodoro.running
-            || self.state.toast_message.is_some();
-        let interval = if animating {
+        // Smooth 60Hz whenever visible so 0.12s idle blink, breathing, tail sway, and ear twitches
+        // stay fluid; drop to low-power 250ms polling only while hidden.
+        let interval = if self.state.cat_visible {
             Duration::from_millis(16)
         } else {
             Duration::from_millis(250)

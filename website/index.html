@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iMew — Native Rust Desktop Cat for AI Coding Agents</title>
+  <meta
+    name="description"
+    content="Meet iMew, an ultra-fast native Rust desktop cat companion that types along with you and reacts live to Claude Code, Cursor, Antigravity, Codex, and Kiro."
+  />
+  <meta property="og:title" content="iMew — Native Rust Desktop Cat" />
+  <meta
+    property="og:description"
+    content="Zero Electron. <50ms startup. <25 MB RAM. A cozy pixel cat companion for AI coding agents on your desktop."
+  />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#FFFBF5" />
+
+  <!-- Cute inline SVG favicon (relative / self-contained) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FFF3E8'/%3E%3Cpath d='M7 14V7l5 4h8l5-4v7c0 6-4 11-9 11S7 20 7 14z' fill='%23231F20'/%3E%3Ccircle cx='12.5' cy='15' r='1.7' fill='%23FFFBF5'/%3E%3Ccircle cx='19.5' cy='15' r='1.7' fill='%23FFFBF5'/%3E%3Cpath d='M14.5 18.2l1.5 1.2 1.5-1.2' stroke='%23FF8DA8' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"
+  />
+
+  <!-- Google Fonts: Fredoka + Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Strictly relative stylesheet for GitHub Pages subpath hosting -->
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!-- Prevent theme flash before paint -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("imew-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <!-- Decorative subtle floating background shapes (parallax targets) -->
+  <div class="bg-decor" aria-hidden="true">
+    <div class="decor-blob blob-peach" data-parallax="0.12"></div>
+    <div class="decor-blob blob-blush" data-parallax="-0.1"></div>
+    <div class="decor-blob blob-mint" data-parallax="0.08"></div>
+
+    <svg class="float-accent paw-1" data-parallax="0.18" viewBox="0 0 48 48" fill="none">
+      <circle cx="14" cy="18" r="5" fill="currentColor" />
+      <circle cx="24" cy="12" r="5" fill="currentColor" />
+      <circle cx="34" cy="18" r="5" fill="currentColor" />
+      <ellipse cx="24" cy="30" rx="11" ry="9" fill="currentColor" />
+    </svg>
+
+    <svg class="float-accent sparkle-1" data-parallax="-0.15" viewBox="0 0 28 28" fill="none">
+      <path d="M14 1l3.2 9.8L27 14l-9.8 3.2L14 27l-3.2-9.8L1 14l9.8-3.2L14 1z" fill="currentColor" />
+    </svg>
+
+    <svg class="float-accent paw-2" data-parallax="0.2" viewBox="0 0 48 48" fill="none">
+      <circle cx="14" cy="18" r="5" fill="currentColor" />
+      <circle cx="24" cy="12" r="5" fill="currentColor" />
+      <circle cx="34" cy="18" r="5" fill="currentColor" />
+      <ellipse cx="24" cy="30" rx="11" ry="9" fill="currentColor" />
+    </svg>
+
+    <svg class="float-accent sparkle-2" data-parallax="-0.12" viewBox="0 0 28 28" fill="none">
+      <path d="M14 2l2.6 8.4L25 14l-8.4 2.6L14 25l-2.6-8.4L3 14l8.4-3.6L14 2z" fill="currentColor" />
+    </svg>
+  </div>
+
+  <!-- 1. Sticky Glassmorphic Navbar -->
+  <header class="site-header" id="top">
+    <nav class="navbar container" aria-label="Primary navigation">
+      <a class="brand" href="#top" aria-label="iMew home">
+        <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <g class="brand-ears">
+            <path class="ear-left" d="M6 17V6l8 6" fill="currentColor" />
+            <path class="ear-right" d="M30 17V6l-8 6" fill="currentColor" />
+            <path d="M8.5 14V9.2l3.8 2.9" fill="var(--accent-blush)" />
+            <path d="M27.5 14V9.2l-3.8 2.9" fill="var(--accent-blush)" />
+          </g>
+          <rect x="6" y="12" width="24" height="19" rx="9.5" fill="currentColor" />
+          <circle cx="13.5" cy="20.5" r="2.2" fill="var(--bg)" />
+          <circle cx="22.5" cy="20.5" r="2.2" fill="var(--bg)" />
+          <circle cx="14.2" cy="19.8" r="0.7" fill="currentColor" />
+          <circle cx="23.2" cy="19.8" r="0.7" fill="currentColor" />
+          <path d="M15.8 24c1.2 1 3.2 1 4.4 0" stroke="var(--accent-blush)" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">iMew</span>
+      </a>
+
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#live-cat">Live Cat</a></li>
+        <li><a href="#coats">Coats</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#speed">Speed</a></li>
+        <li><a href="#install">Install</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          id="sound-toggle"
+          aria-label="Toggle meow sound"
+          aria-pressed="true"
+          title="Sound on"
+        >
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="icon-btn theme-toggle"
+          id="theme-toggle"
+          aria-label="Switch to dark mode"
+          title="Toggle Cozy Cream / Midnight Cat"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <a
+          class="btn btn-ghost btn-nav-github"
+          href="https://github.com/ishatxt/iMew"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.72 0 0 .84-.27 2.75 1.05A9.34 9.34 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
+
+        <button
+          type="button"
+          class="icon-btn mobile-menu-btn"
+          id="mobile-menu-btn"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <div class="mobile-drawer" id="mobile-drawer" hidden>
+      <a href="#live-cat">Live Cat</a>
+      <a href="#coats">Coats</a>
+      <a href="#features">Features</a>
+      <a href="#speed">Speed</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/ishatxt/iMew" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. Hero Section with Live Interactive Cat Stage -->
+    <section class="hero container" id="live-cat">
+      <div class="hero-copy">
+        <div class="hero-badge" data-hero-reveal>
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>100% Native Rust • Zero Electron</span>
+        </div>
+
+        <h1 class="hero-title" data-hero-reveal>
+          <span class="reveal-line">Your AI coding buddy,</span>
+          <span class="reveal-line">now as a <span class="title-highlight">super-fast</span></span>
+          <span class="reveal-line">desktop cat.</span>
+        </h1>
+
+        <p class="hero-subtitle" data-hero-reveal>
+          A tiny pixel companion that types along with your keyboard and reacts live to
+          <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>,
+          <strong>Codex</strong>, and <strong>Kiro</strong> — without eating your RAM.
+        </p>
+
+        <div class="hero-cta-group" data-hero-reveal>
+          <a class="btn btn-primary magnetic" href="#install">
+            <span>Install for Linux</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12l7 7 7-7" />
+            </svg>
+          </a>
+          <a
+            class="btn btn-secondary magnetic"
+            href="https://github.com/ishatxt/iMew"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>Explore on GitHub</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17L17 7M7 7h10v10" />
+            </svg>
+          </a>
+        </div>
+
+        <div class="hero-stats" data-hero-reveal>
+          <div class="stat-pill">
+            <span class="stat-value">&lt;50ms</span>
+            <span class="stat-label">Startup</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-value">&lt;25 MB</span>
+            <span class="stat-label">RAM</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-value">~0%</span>
+            <span class="stat-label">Idle CPU</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-stage-wrap" data-hero-cat>
+        <div class="cat-stage card">
+          <div class="stage-topbar">
+            <span class="stage-coat-pill">
+              <span class="coat-dot" id="hero-coat-dot" aria-hidden="true"></span>
+              <span id="hero-coat-name">Calico</span>
+            </span>
+            <span class="stage-hint">Move cursor • Click to pet</span>
+          </div>
+
+          <div class="speech-bubble" id="hero-speech" role="status" aria-live="polite">
+            Meow! Ready to code!
+          </div>
+
+          <div
+            class="cat-canvas-frame"
+            id="hero-cat-trigger"
+            role="button"
+            tabindex="0"
+            aria-label="Interactive iMew desktop cat. Click or press Enter to pet."
+          >
+            <div class="stage-floor" aria-hidden="true"></div>
+            <div class="heart-layer" id="hero-hearts" aria-hidden="true"></div>
+            <canvas
+              id="hero-cat-canvas"
+              width="320"
+              height="320"
+              aria-hidden="true"
+            ></canvas>
+          </div>
+
+          <div class="cat-actions" role="group" aria-label="Play with iMew">
+            <button type="button" class="action-chip" data-cat-action="pet">
+              <span aria-hidden="true">♡</span> Pet
+            </button>
+            <button type="button" class="action-chip" data-cat-action="jump">
+              <span aria-hidden="true">↑</span> Jump
+            </button>
+            <button type="button" class="action-chip" data-cat-action="stretch">
+              <span aria-hidden="true">↔</span> Stretch
+            </button>
+            <button type="button" class="action-chip" data-cat-action="meow">
+              <span aria-hidden="true">♪</span> Meow
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Coat & Preset Switcher -->
+    <section class="section container" id="coats">
+      <div class="section-header" data-section-reveal>
+        <span class="section-kicker">7 Built-In Coats</span>
+        <h2>Pick your favorite desk buddy</h2>
+        <p>
+          Every coat below uses the exact color palette from iMew’s built-in
+          <code>presets/patterns/*.json</code> files. Tap any card to dress the live cat.
+        </p>
+      </div>
+
+      <div class="coat-grid" id="coat-grid" role="list" aria-label="Cat coat presets">
+        <!-- Populated dynamically from real preset JSON data in app.js -->
+      </div>
+    </section>
+
+    <!-- 4. Interactive Feature Bento Grid -->
+    <section class="section container" id="features">
+      <div class="section-header" data-section-reveal>
+        <span class="section-kicker">Interactive Playground</span>
+        <h2>Tiny binary, big desktop personality</h2>
+        <p>
+          Try how iMew hooks into AI coding agents, reacts to your typing, and lets you
+          paint custom fur patterns right on your desktop.
+        </p>
+      </div>
+
+      <div class="bento-grid">
+        <!-- Card A: AI Agent Hooks (Wide) -->
+        <article class="bento-card bento-wide card" data-bento-reveal>
+          <div class="bento-head">
+            <div>
+              <span class="bento-tag tag-lavender">AI Agent Hooks</span>
+              <h3>Watches your agents work in real time</h3>
+              <p class="bento-desc">
+                Hooks stream events directly to <code>127.0.0.1:23456/agent-state</code> or
+                watch local logs — so your cat thinks, types, and celebrates when builds pass.
+              </p>
+            </div>
+            <button type="button" class="btn btn-small btn-secondary" id="agent-replay-btn">
+              Replay cycle
+            </button>
+          </div>
+
+          <div class="agent-tabs" role="tablist" aria-label="Supported AI coding agents">
+            <button type="button" class="agent-tab is-active" role="tab" aria-selected="true" data-agent="claude">Claude Code</button>
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="cursor">Cursor</button>
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="antigravity">Antigravity</button>
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="codex">Codex</button>
+            <button type="button" class="agent-tab" role="tab" aria-selected="false" data-agent="kiro">Kiro</button>
+          </div>
+
+          <div class="agent-demo-stage">
+            <div class="agent-cat-box">
+              <canvas id="agent-cat-canvas" width="160" height="160" aria-hidden="true"></canvas>
+              <div class="agent-state-badge" id="agent-state-badge" data-state="idle">
+                <span class="state-dot" aria-hidden="true"></span>
+                <span id="agent-state-text">Idle</span>
+              </div>
+            </div>
+
+            <div class="agent-info">
+              <div class="agent-timeline" aria-label="Agent state flow">
+                <button type="button" class="timeline-step is-active" data-step="idle">Idle</button>
+                <span class="timeline-arrow" aria-hidden="true">→</span>
+                <button type="button" class="timeline-step" data-step="thinking">Thinking</button>
+                <span class="timeline-arrow" aria-hidden="true">→</span>
+                <button type="button" class="timeline-step" data-step="coding">Coding</button>
+                <span class="timeline-arrow" aria-hidden="true">→</span>
+                <button type="button" class="timeline-step" data-step="done">Done!</button>
+              </div>
+              <p class="agent-note" id="agent-note"></p>
+              <div class="agent-code-bar">
+                <code id="agent-snippet">imew hook claude stop</code>
+                <span class="agent-method-badge" id="agent-method">HTTP Hook</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card B: Global Typing Reactions -->
+        <article class="bento-card card" data-bento-reveal>
+          <span class="bento-tag tag-peach">Global Typing</span>
+          <h3>Paws tap to every key</h3>
+          <p class="bento-desc">
+            Type on your real keyboard or click the keycaps below to watch both paws tap in sync.
+          </p>
+
+          <div class="typing-stage">
+            <canvas id="typing-cat-canvas" width="180" height="128" aria-hidden="true"></canvas>
+            <div class="tap-counter">
+              <span id="tap-count">0</span> taps
+            </div>
+          </div>
+
+          <div class="keycap-board" aria-label="Interactive mini keyboard">
+            <div class="keycap-row">
+              <button type="button" class="keycap" data-key="a">A</button>
+              <button type="button" class="keycap" data-key="s">S</button>
+              <button type="button" class="keycap" data-key="d">D</button>
+              <button type="button" class="keycap" data-key="f">F</button>
+              <button type="button" class="keycap" data-key="j">J</button>
+              <button type="button" class="keycap" data-key="k">K</button>
+              <button type="button" class="keycap" data-key="l">L</button>
+            </div>
+            <div class="keycap-row">
+              <button type="button" class="keycap keycap-space" data-key=" ">space</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card C: Built-in Pattern Editor -->
+        <article class="bento-card card" data-bento-reveal>
+          <span class="bento-tag tag-blush">Pattern Editor</span>
+          <h3>Paint custom fur spots</h3>
+          <p class="bento-desc">
+            Click cells on the forehead patch grid — changes appear instantly on your live hero cat.
+          </p>
+
+          <div class="editor-mini">
+            <div class="editor-palette" id="editor-palette" role="group" aria-label="Paint colors">
+              <!-- Populated in app.js -->
+            </div>
+            <div class="editor-grid" id="editor-grid" role="group" aria-label="Mini forehead pixel editor">
+              <!-- Populated in app.js -->
+            </div>
+            <div class="editor-footer">
+              <span class="editor-meta">9-part JSON import &amp; export in app</span>
+              <button type="button" class="btn btn-small btn-secondary" id="editor-reset-btn">
+                Reset spots
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card D: Native Desktop Polish (Wide) -->
+        <article class="bento-card bento-wide card" data-bento-reveal>
+          <div class="bento-head">
+            <div>
+              <span class="bento-tag tag-mint">Native Desktop Polish</span>
+              <h3>Built to stay cozy and out of your way</h3>
+              <p class="bento-desc">
+                Isolated Linux platform modules for Cinnamon, X11, and Wayland keep the core clean
+                and effortless to run all day.
+              </p>
+            </div>
+          </div>
+
+          <div class="polish-grid">
+            <div class="polish-item">
+              <div class="polish-icon bg-peach-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="4" stroke-dasharray="4 3"></rect>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </div>
+              <h4>Click-Through Transparency</h4>
+              <p>Frameless, always-on-top overlay that ignores clicks outside the cat silhouette.</p>
+            </div>
+
+            <div class="polish-item">
+              <div class="polish-icon bg-mint-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="14" rx="3"></rect>
+                  <path d="M8 20h8M12 18v2"></path>
+                </svg>
+              </div>
+              <h4>Linux Mint Cinnamon Tray</h4>
+              <p>Pure Rust D-Bus <code>StatusNotifierItem</code> via <code>ksni</code> with quick menu controls.</p>
+            </div>
+
+            <div class="polish-item">
+              <div class="polish-icon bg-blush-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="13" r="8"></circle>
+                  <path d="M12 9v4l2.5 2.5M9 2h6"></path>
+                </svg>
+              </div>
+              <h4>Pomodoro &amp; Reminders</h4>
+              <p>Gentle break timers, auto-stretch nudges, and custom reminder pop-ups.</p>
+            </div>
+
+            <div class="polish-item">
+              <div class="polish-icon bg-lavender-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="14" height="12" rx="2.5"></rect>
+                  <path d="M16 10l6-3v10l-6-3v-4z"></path>
+                </svg>
+              </div>
+              <h4>MP4 / GIF Clip Recording</h4>
+              <p>Save cute coding-session cat clips directly via optional local <code>ffmpeg</code>.</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. Speed & Footprint Showdown -->
+    <section class="section container" id="speed">
+      <div class="section-header" data-section-reveal>
+        <span class="section-kicker">Electron vs. Native Rust</span>
+        <h2>Lighter than a browser tab</h2>
+        <p>
+          Rewritten from scratch in pure Rust (<code>eframe</code> / <code>egui</code>) with
+          embedded default assets, LTO, and zero runtime JS engines.
+        </p>
+      </div>
+
+      <div class="speed-card card" data-speed-card>
+        <div class="speed-row">
+          <div class="speed-meta">
+            <h3>Cold Start</h3>
+            <span class="speed-win">~24× faster</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-line">
+              <span class="bar-label">Electron</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-electron" data-bar-width="100"></div>
+              </div>
+              <span class="bar-value" data-counter-target="1200" data-counter-prefix="~" data-counter-suffix="ms">~1,200ms</span>
+            </div>
+            <div class="bar-line">
+              <span class="bar-label is-rust">iMew Rust</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-rust" data-bar-width="6"></div>
+              </div>
+              <span class="bar-value is-rust" data-counter-target="50" data-counter-prefix="<" data-counter-suffix="ms">&lt;50ms</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="speed-divider" aria-hidden="true"></div>
+
+        <div class="speed-row">
+          <div class="speed-meta">
+            <h3>Idle Memory</h3>
+            <span class="speed-win">~7× lighter</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-line">
+              <span class="bar-label">Electron</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-electron" data-bar-width="100"></div>
+              </div>
+              <span class="bar-value" data-counter-target="180" data-counter-prefix="~" data-counter-suffix=" MB">~180 MB</span>
+            </div>
+            <div class="bar-line">
+              <span class="bar-label is-rust">iMew Rust</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-rust" data-bar-width="14"></div>
+              </div>
+              <span class="bar-value is-rust" data-counter-target="25" data-counter-prefix="<" data-counter-suffix=" MB">&lt;25 MB</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="speed-divider" aria-hidden="true"></div>
+
+        <div class="speed-row">
+          <div class="speed-meta">
+            <h3>Hook Trigger Latency</h3>
+            <span class="speed-win">~18× snappier</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-line">
+              <span class="bar-label">Node.js</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-electron" data-bar-width="100"></div>
+              </div>
+              <span class="bar-value" data-counter-target="90" data-counter-prefix="~" data-counter-suffix="ms">~90ms</span>
+            </div>
+            <div class="bar-line">
+              <span class="bar-label is-rust">imew hook</span>
+              <div class="bar-track">
+                <div class="bar-fill fill-rust" data-bar-width="6"></div>
+              </div>
+              <span class="bar-value is-rust" data-counter-target="5" data-counter-prefix="<" data-counter-suffix="ms">&lt;5ms</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="speed-footnote">
+          Release build profile: <code>opt-level = "z"</code>, <code>lto = true</code>,
+          <code>codegen-units = 1</code>, stripped single binary. Numbers reflect target comparisons
+          against the original Electron/Node.js runtime.
+        </p>
+      </div>
+    </section>
+
+    <!-- 6. Cross-Platform Install & Quick Start -->
+    <section class="section container" id="install">
+      <div class="section-header" data-section-reveal>
+        <span class="section-kicker">Quick Start</span>
+        <h2>Adopt your cat in under a minute</h2>
+        <p>
+          Linux is our Tier-1 platform today (Linux Mint Cinnamon, Ubuntu, and Debian).
+          Windows and macOS builds are on the way.
+        </p>
+      </div>
+
+      <div class="install-card card" data-section-reveal>
+        <div class="os-tabs" role="tablist" aria-label="Operating system">
+          <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="linux">
+            <span>Linux</span>
+            <span class="os-status status-live">Available Now</span>
+          </button>
+          <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="windows">
+            <span>Windows</span>
+            <span class="os-status status-soon">Coming Soon</span>
+          </button>
+          <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">
+            <span>macOS</span>
+            <span class="os-status status-soon">Coming Soon</span>
+          </button>
+        </div>
+
+        <!-- Linux Panel -->
+        <div class="os-panel is-active" data-os-panel="linux" role="tabpanel">
+          <div class="terminal-box">
+            <div class="terminal-chrome">
+              <div class="terminal-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="terminal-title">bash — Linux Mint / Ubuntu / Debian</span>
+              <button type="button" class="copy-btn" id="copy-linux-btn" aria-label="Copy Linux install commands">
+                <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span class="copy-label">Copy</span>
+              </button>
+            </div>
+            <pre class="terminal-code"><code id="linux-commands">git clone https://github.com/ishatxt/iMew.git
+cd iMew/imew-rs
+./scripts/install-linux.sh
+~/.local/bin/imew install-hooks
+~/.local/bin/imew</code></pre>
+          </div>
+
+          <div class="install-extras">
+            <div class="extra-cmd">
+              <span class="extra-label">System-wide install:</span>
+              <button type="button" class="mini-copy" data-copy="./scripts/install-linux.sh --system" title="Click to copy">
+                <code>./scripts/install-linux.sh --system</code>
+              </button>
+            </div>
+            <div class="extra-cmd">
+              <span class="extra-label">Verify hooks:</span>
+              <button type="button" class="mini-copy" data-copy="~/.local/bin/imew check-hooks" title="Click to copy">
+                <code>~/.local/bin/imew check-hooks</code>
+              </button>
+            </div>
+            <div class="extra-cmd">
+              <span class="extra-label">Wayland X11 mode:</span>
+              <button type="button" class="mini-copy" data-copy="WINIT_UNIX_BACKEND=x11 ~/.local/bin/imew" title="Click to copy">
+                <code>WINIT_UNIX_BACKEND=x11 ~/.local/bin/imew</code>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Windows Panel -->
+        <div class="os-panel" data-os-panel="windows" role="tabpanel" hidden>
+          <div class="soon-panel">
+            <span class="soon-badge">Windows • In Progress</span>
+            <h3>Native Windows build coming soon</h3>
+            <p>
+              The core Rust app is already platform-isolated so Windows overlay transparency,
+              global hooks, and system tray support plug right in next. Watch releases for updates.
+            </p>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/ishatxt/iMew/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Follow GitHub Releases
+            </a>
+          </div>
+        </div>
+
+        <!-- macOS Panel -->
+        <div class="os-panel" data-os-panel="macos" role="tabpanel" hidden>
+          <div class="soon-panel">
+            <span class="soon-badge">macOS • In Progress</span>
+            <h3>Native macOS build coming soon</h3>
+            <p>
+              Menu-bar tray integration, translucent floating window layering, and Apple Silicon
+              binaries will land after our Linux Mint release stabilizes.
+            </p>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/ishatxt/iMew/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Follow GitHub Releases
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 7. Cozy Footer with Sleeping Cat & Zzz -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="sleepy-cat-wrap" aria-hidden="true">
+        <div class="zzz-layer">
+          <span class="zzz zzz-1">Z</span>
+          <span class="zzz zzz-2">z</span>
+          <span class="zzz zzz-3">z</span>
+        </div>
+        <canvas id="footer-cat-canvas" width="144" height="114"></canvas>
+      </div>
+
+      <div class="footer-brand-row">
+        <span class="footer-wordmark">iMew</span>
+        <span class="footer-version">v0.1.38</span>
+      </div>
+
+      <p class="footer-tagline">
+        Crafted in pure Rust for calm, fast, cozy coding sessions.
+      </p>
+
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="#live-cat">Live Cat</a>
+        <a href="#coats">Coats</a>
+        <a href="#features">Features</a>
+        <a href="#speed">Speed</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/ishatxt/iMew" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/ishatxt/iMew/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+      </nav>
+
+      <p class="footer-copy">
+        Open source on GitHub • <code>ishatxt/iMew</code>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Toast feedback for mini-copy buttons -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>Copied!</div>
+
+  <!-- Zero-build CDN libraries: Lenis + GSAP 3 + ScrollTrigger -->
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+
+  <!-- Strictly relative scripts for GitHub Pages subpath hosting -->
+  <script src="./app.js" defer></script>
+  <script src="./animations.js" defer></script>
+</body>
+</html>

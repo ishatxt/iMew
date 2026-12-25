@@ -2,17 +2,24 @@ name: Build Linux Release (imew-rs)
 
 on:
   push:
-    paths:
-      - "imew-rs/**"
-      - ".github/workflows/build-linux.yml"
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
   pull_request:
     paths:
       - "imew-rs/**"
       - ".github/workflows/build-linux.yml"
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Publish to GitHub Releases"
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-linux:
@@ -61,9 +68,31 @@ jobs:
           cp scripts/install-linux.sh dist/install-linux.sh
           tar -czf imew-linux-x86_64.tar.gz -C dist .
 
-      - name: Upload Linux release artifact
+      - name: Upload Linux workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: imew-linux-x86_64
           path: imew-rs/imew-linux-x86_64.tar.gz
           if-no-files-found: error
+
+      - name: Resolve release tag
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        id: tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "${GITHUB_OUTPUT}"
+          else
+            VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+            echo "name=v${VERSION}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "Comnyang ${{ steps.tag.outputs.name }} (Linux)"
+          generate_release_notes: true
+          files: |
+            imew-rs/imew-linux-x86_64.tar.gz
+            imew-rs/target/release/imew

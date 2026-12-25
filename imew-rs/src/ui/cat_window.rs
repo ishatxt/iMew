@@ -1,32 +1,50 @@
-//! Port of `renderer/index.html` + `renderer/styles.css` + `renderer/renderer.js`.
-//! Renders the pixel cat directly via `egui::Painter` using the exact silhouette masks,
-//! patch coordinates, 4-layer cursor tracking, animations, steam, hearts, speech bubbles,
-//! reminders panel, and right-click context menu from the original app.
+//! 1:1 native port of `renderer/index.html` + `renderer/styles.css` + `renderer/renderer.js`.
+//! Renders the exact pixel-grid cat via `cat_renderer` onto a nearest-neighbor `TextureHandle`,
+//! with exact pixel speech bubbles (+ triangle tail), thinking dots, name badge, pixel clock
+//! reminder button & panel, `heart.svg` purr hearts, `#ff4538` heat steam, smooth drag-stretch,
+//! HiDPI-safe dynamic click-through, and the full right-click context menu.
 
 use std::time::Duration;
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{
+    self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, TextureHandle, TextureOptions,
+    Vec2,
+};
 
 use crate::audio::AudioEngine;
-use crate::presets::{parse_hex_rgb, PartKind};
 use crate::state::{
     AppEvent, AppState, CatPose, Language, PetPosition, PomodoroMode, SpeechKind, PET_SIZE_OPTIONS,
 };
+use crate::ui::cat_renderer::{build_heart_image, render_cat_frame};
 
-#[derive(Default)]
 pub struct CatWindowUi {
     new_rem_time: String,
     new_rem_msg: String,
     new_rem_repeat_custom: bool,
     new_rem_days: [bool; 7],
     dragging_cat: bool,
+    drag_elapsed: f32,
+    cat_texture: Option<TextureHandle>,
+    heart_texture: Option<TextureHandle>,
+}
+
+impl Default for CatWindowUi {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CatWindowUi {
     pub fn new() -> Self {
         Self {
             new_rem_time: "14:00".to_string(),
-            ..Default::default()
+            new_rem_msg: String::new(),
+            new_rem_repeat_custom: false,
+            new_rem_days: [false; 7],
+            dragging_cat: false,
+            drag_elapsed: 0.0,
+            cat_texture: None,
+            heart_texture: None,
         }
     }
 
@@ -37,11 +55,16 @@ impl CatWindowUi {
         audio: &AudioEngine,
         event_tx: &crossbeam_channel::Sender<AppEvent>,
         time_sec: f64,
+        dt: f32,
+        input_hook_active: bool,
     ) {
-        // Global input events when this window has focus
+        // Focused-window keyboard / scroll fallback (complements global `rdev` hook)
         ctx.input(|i| {
             if !state.editing_cat_name && !state.editing_user_name && !state.editing_fixed_message {
-                if i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. })) {
+                if i.events
+                    .iter()
+                    .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+                {
                     state.trigger_key_press();
                 }
                 if i.raw_scroll_delta.y.abs() > 0.5 {
@@ -50,31 +73,100 @@ impl CatWindowUi {
             }
             if let Some(pos) = i.pointer.hover_pos() {
                 let rect = ctx.screen_rect();
-                let center = Pos2::new(rect.center().x, rect.top() + rect.height() * 0.45);
+                let center = Pos2::new(rect.center().x, rect.top() + rect.height() * 0.42);
                 state.cursor_dx = pos.x - center.x;
                 state.cursor_dy = pos.y - center.y;
             }
         });
 
+        // Smooth drag-stretch interpolation (matches stretch-start <-> stretch-end)
+        if self.dragging_cat {
+            self.drag_elapsed += dt;
+            state.drag_stretch_t = (state.drag_stretch_t + dt * 5.0).min(1.0);
+        } else {
+            self.drag_elapsed = 0.0;
+            if state.drag_stretch_t > 0.001 {
+                state.drag_stretch_t = (state.drag_stretch_t - dt * 6.5).max(0.0);
+                if state.drag_stretch_t <= 0.001 {
+                    state.drag_stretch_t = 0.0;
+                }
+            }
+        }
+
+        // Rasterize exact pixel-grid cat frame for the current pose/animation tick
+        let frame = render_cat_frame(state, time_sec);
+        let tex_id = match &mut self.cat_texture {
+            Some(tex) => {
+                tex.set(frame.image, TextureOptions::NEAREST);
+                tex.id()
+            }
+            None => {
+                let tex = ctx.load_texture("imew-cat-sprite", frame.image, TextureOptions::NEAREST);
+                let id = tex.id();
+                self.cat_texture = Some(tex);
+                id
+            }
+        };
+
+        let heart_tex_id = match &self.heart_texture {
+            Some(tex) => tex.id(),
+            None => {
+                let tex = ctx.load_texture(
+                    "imew-heart-sprite",
+                    build_heart_image(),
+                    TextureOptions::NEAREST,
+                );
+                let id = tex.id();
+                self.heart_texture = Some(tex);
+                id
+            }
+        };
+
         let panel_frame = egui::Frame::none().fill(Color32::TRANSPARENT);
         egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
             let avail = ui.available_rect_before_wrap();
             let cat_size = state.settings.pet_size.clamp(60.0, 240.0);
-            let cat_top = avail.top() + avail.height() * 0.25;
-            let cat_rect = Rect::from_center_size(
+            // Match `renderer/styles.css`: `--cat-top: 22.5%` (leaves steam & speech bubble headroom)
+            let cat_top = avail.top() + avail.height() * 0.225;
+            let base_cat_rect = Rect::from_center_size(
                 Pos2::new(avail.center().x, cat_top + cat_size * 0.5),
                 Vec2::splat(cat_size),
             );
 
-            // Interactive hit area for dragging, petting/purring, and right-click menu
-            let cat_resp = ui.allocate_rect(cat_rect, Sense::click_and_drag());
+            // Compute exact draw rect for the active pose SVG viewBox
+            let draw_w = cat_size * frame.width_mult;
+            let draw_h = if frame.aspect > 0.01 {
+                draw_w / frame.aspect
+            } else {
+                draw_w
+            };
+            let draw_top = if frame.is_drag_stretch {
+                cat_top
+            } else if frame.is_stretch_pose {
+                cat_top + (cat_size - draw_h) * 0.5
+            } else {
+                cat_top + frame.offset_y
+            };
+            let sprite_rect = Rect::from_min_size(
+                Pos2::new(avail.center().x - draw_w * 0.5, draw_top),
+                Vec2::new(draw_w, draw_h),
+            );
+
+            // Interactive hit zone closely matches rendered cat silhouette
+            let hit_rect = base_cat_rect.union(sprite_rect).shrink2(Vec2::new(4.0, 4.0));
+            let cat_resp = ui.allocate_rect(hit_rect, Sense::click_and_drag());
             if cat_resp.drag_started_by(egui::PointerButton::Primary) {
                 self.dragging_cat = true;
+                self.drag_elapsed = 0.0;
+                state.pose = CatPose::DragStretch;
                 ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
             }
-            if cat_resp.drag_stopped() {
+            let wm_released = self.dragging_cat
+                && self.drag_elapsed > 0.25
+                && !ctx.input(|i| i.pointer.primary_down());
+            if cat_resp.drag_stopped() || wm_released {
                 self.dragging_cat = false;
-                state.drag_stretch_t = 0.0;
+                self.drag_elapsed = 0.0;
                 if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
                     state.settings.pet_position = Some(PetPosition {
                         x: outer.left(),
@@ -84,85 +176,107 @@ impl CatWindowUi {
                 }
             }
 
-            // Head-petting purr detection
-            let pointer_hover = cat_resp.hovered() && !self.dragging_cat && state.pose == CatPose::Idle;
+            // Head-petting purr detection (only in Idle pose while hovering cat)
+            let pointer_hover =
+                cat_resp.hovered() && !self.dragging_cat && state.pose == CatPose::Idle;
             if pointer_hover {
                 let moving = ctx.input(|i| i.pointer.delta().length() > 1.2);
-                if moving {
-                    if !state.purring {
-                        state.purring = true;
-                        audio.set_purring(true);
-                    }
+                if moving && !state.purring {
+                    state.purring = true;
+                    audio.set_purring(true);
                 }
             } else if state.purring {
                 state.purring = false;
                 audio.set_purring(false);
             }
 
-            // Draw pixel cat using exact SVG coordinate system (-8..-10..42..40 -> 50x50)
-            draw_pixel_cat(ui.painter(), cat_rect, state, time_sec);
+            // Paint the crisp pixel cat sprite (nearest-neighbor, zero blur)
+            ui.painter().image(
+                tex_id,
+                sprite_rect,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
 
-            // Thinking dots (AI agent active)
-            if state.agent_thinking {
-                let dots_pos = Pos2::new(cat_rect.left() - 10.0, cat_rect.top() + 18.0);
-                let dots_rect = Rect::from_center_size(dots_pos, Vec2::new(28.0, 14.0));
-                ui.painter().rect_filled(dots_rect, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(dots_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
-                let phase = ((time_sec * 3.0) as usize) % 3;
-                for idx in 0..3 {
-                    let active = idx == phase;
-                    let alpha = if active { 255 } else { 75 };
-                    let p = Pos2::new(dots_rect.left() + 5.0 + idx as f32 * 7.0, dots_rect.center().y - if active { 1.5 } else { 0.0 });
-                    ui.painter().rect_filled(
-                        Rect::from_center_size(p, Vec2::splat(4.0)),
-                        0.0,
-                        Color32::from_rgba_unmultiplied(17, 17, 17, alpha),
-                    );
-                }
+            // Purring pixel hearts (`#purr-hearts`, exact heart.svg geometry)
+            if state.purring && !self.dragging_cat && state.pose == CatPose::Idle {
+                draw_purr_hearts(ui.painter(), heart_tex_id, base_cat_rect, time_sec);
             }
 
-            // Speech bubble / Pomodoro timer / Fixed message
-            draw_speech_bubble(ui, cat_rect, state);
+            // Typing heat steam bars (`#heat-steam`, visible when heat > 0.5 and not dragging/stretching)
+            if state.current_heat > 0.5
+                && !self.dragging_cat
+                && state.pose != CatPose::StretchPose
+                && state.pose != CatPose::DragStretch
+            {
+                draw_heat_steam(ui.painter(), base_cat_rect, state.current_heat, time_sec);
+            }
 
-            // Name badge below cat
-            if state.settings.show_cat_name && !state.editing_cat_name {
-                let badge_pos = Pos2::new(cat_rect.center().x, cat_rect.bottom() + 6.0);
+            // Thinking dots (`#cat-thinking-dots`, hidden during press/scroll/drag/stretch)
+            let show_thinking = state.agent_thinking
+                && !self.dragging_cat
+                && matches!(state.pose, CatPose::Idle | CatPose::Hunting | CatPose::JumpStart | CatPose::JumpIng);
+            if show_thinking {
+                draw_thinking_dots(ui.painter(), base_cat_rect, time_sec);
+            }
+
+            // Speech bubble / Pomodoro timer / Fixed message (exact CSS colors & triangle tail)
+            let bubble_rect = draw_speech_bubble(ui, base_cat_rect, frame.bubble_jump_y, state);
+
+            // Name badge (`#share-name-badge`: sharp borderless white pill below cat)
+            if state.settings.show_cat_name
+                && !state.editing_cat_name
+                && !self.dragging_cat
+                && state.pose != CatPose::StretchPose
+            {
+                let badge_y = base_cat_rect.bottom() + 4.0;
                 let galley = ui.painter().layout_no_wrap(
                     state.settings.cat_name.clone(),
                     FontId::monospace(11.0),
                     Color32::from_rgb(23, 23, 23),
                 );
-                let bg = Rect::from_center_size(badge_pos + Vec2::new(0.0, 6.0), galley.size() + Vec2::new(14.0, 6.0));
+                let bg = Rect::from_center_size(
+                    Pos2::new(base_cat_rect.center().x, badge_y + galley.size().y * 0.5 + 4.0),
+                    galley.size() + Vec2::new(16.0, 8.0),
+                );
                 ui.painter().rect_filled(bg, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(bg, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
-                ui.painter().galley(bg.center() - galley.size() * 0.5, galley, Color32::BLACK);
+                ui.painter()
+                    .galley(bg.center() - galley.size() * 0.5, galley, Color32::from_rgb(23, 23, 23));
             }
 
-            // Toast notification (e.g. after hook install)
+            // Toast notification (hook install / recorder status)
             if let Some((msg, _)) = &state.toast_message {
                 let toast_pos = Pos2::new(avail.center().x, avail.bottom() - 18.0);
-                let galley = ui.painter().layout_no_wrap(msg.clone(), FontId::monospace(10.0), Color32::WHITE);
+                let galley = ui
+                    .painter()
+                    .layout_no_wrap(msg.clone(), FontId::monospace(10.0), Color32::WHITE);
                 let bg = Rect::from_center_size(toast_pos, galley.size() + Vec2::new(14.0, 8.0));
                 ui.painter().rect_filled(bg, 0.0, Color32::from_rgb(23, 23, 23));
-                ui.painter().galley(bg.center() - galley.size() * 0.5, galley, Color32::WHITE);
+                ui.painter()
+                    .galley(bg.center() - galley.size() * 0.5, galley, Color32::WHITE);
             }
 
-            // Optional floating reminder clock button
+            // Reminder clock button (`#reminder-clock-button`: crisp 24x24 pixel clock icon)
+            let mut rem_btn_rect = None;
             if state.settings.show_reminder_button_outside {
                 let btn_rect = Rect::from_min_size(
-                    Pos2::new(cat_rect.right() - 8.0, cat_rect.top() - 4.0),
-                    Vec2::splat(22.0),
+                    Pos2::new(
+                        base_cat_rect.center().x + cat_size * 0.28,
+                        base_cat_rect.top() + cat_size * 0.04,
+                    ),
+                    Vec2::splat(24.0),
                 );
+                rem_btn_rect = Some(btn_rect);
                 let btn_resp = ui.allocate_rect(btn_rect, Sense::click());
-                ui.painter().rect_filled(btn_rect, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(btn_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
-                ui.painter().text(
-                    btn_rect.center(),
-                    Align2::CENTER_CENTER,
-                    "⏰",
-                    FontId::proportional(11.0),
-                    Color32::BLACK,
-                );
+                let fill = if btn_resp.hovered() {
+                    Color32::from_rgb(242, 242, 242)
+                } else {
+                    Color32::WHITE
+                };
+                ui.painter().rect_filled(btn_rect, 0.0, fill);
+                ui.painter()
+                    .rect_stroke(btn_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
+                draw_pixel_clock_icon(ui.painter(), btn_rect.center());
                 if btn_resp.clicked() {
                     state.reminder_panel_open = !state.reminder_panel_open;
                 }
@@ -173,44 +287,44 @@ impl CatWindowUi {
                 self.build_context_menu(ui, state, event_tx);
             });
 
-            // Dynamic click-through: transparent pixels pass clicks to windows beneath.
-            // Re-enable mouse input whenever hovering the cat/controls, dragging, editing, or menu open.
+            // ── HiDPI-safe Dynamic Click-Through ──
+            // Never trap the user in MousePassthrough(true):
+            // Only activate passthrough when the global `rdev` cursor hook is active AND
+            // both `global_cursor_pos` and `inner_rect` are available!
             let menu_or_dialog_open = state.editing_cat_name
                 || state.editing_user_name
                 || state.editing_fixed_message
                 || state.reminder_panel_open
                 || ctx.memory(|m| m.any_popup_open());
-            let mut interactive = cat_rect.expand(20.0);
-            if state.settings.show_reminder_button_outside {
-                let btn_rect = Rect::from_min_size(
-                    Pos2::new(cat_rect.right() - 8.0, cat_rect.top() - 4.0),
-                    Vec2::splat(22.0),
-                );
-                interactive = interactive.union(btn_rect.expand(8.0));
+
+            let mut interactive = hit_rect.expand(16.0);
+            if let Some(br) = rem_btn_rect {
+                interactive = interactive.union(br.expand(6.0));
             }
-            if state.speech.is_some()
-                || state.pomodoro.visible
-                || !state.settings.fixed_message.is_empty()
-            {
-                let bubble_zone = Rect::from_min_max(
-                    Pos2::new(cat_rect.left() - 48.0, cat_rect.top() - 56.0),
-                    Pos2::new(cat_rect.right() + 48.0, cat_rect.top() + 8.0),
-                );
-                interactive = interactive.union(bubble_zone);
+            if let Some(bub) = bubble_rect {
+                interactive = interactive.union(bub.expand(8.0));
             }
 
-            let pointer_local = state
-                .global_cursor_pos
-                .and_then(|(gx, gy)| {
-                    ctx.input(|i| i.viewport().inner_rect)
-                        .map(|r| Pos2::new(gx as f32 - r.left(), gy as f32 - r.top()))
-                })
-                .or_else(|| ctx.input(|i| i.pointer.hover_pos()));
-
-            let want_passthrough = state.settings.click_through_enabled
+            let want_passthrough = if state.settings.click_through_enabled
+                && input_hook_active
                 && !self.dragging_cat
                 && !menu_or_dialog_open
-                && pointer_local.map(|p| !interactive.contains(p)).unwrap_or(false);
+            {
+                let ppp = ctx.pixels_per_point().max(1.0);
+                let inner_opt = ctx.input(|i| i.viewport().inner_rect);
+                match (state.global_cursor_pos, inner_opt) {
+                    (Some((gx, gy)), Some(inner)) => {
+                        let local = Pos2::new(
+                            (gx as f32 / ppp) - inner.left(),
+                            (gy as f32 / ppp) - inner.top(),
+                        );
+                        !interactive.contains(local)
+                    }
+                    _ => false, // Fail open so the cat is always clickable
+                }
+            } else {
+                false
+            };
 
             if want_passthrough != state.mouse_passthrough_active {
                 state.mouse_passthrough_active = want_passthrough;
@@ -242,14 +356,21 @@ impl CatWindowUi {
                 ui.close_menu();
             }
             if ui
-                .checkbox(&mut state.settings.show_reminder_button_outside, "Show button outside")
+                .checkbox(
+                    &mut state.settings.show_reminder_button_outside,
+                    "Show button outside",
+                )
                 .changed()
             {
                 state.save_settings();
             }
         });
         ui.menu_button("Pomodoro", |ui| {
-            let label = if state.pomodoro.running { "Pause" } else { "Start" };
+            let label = if state.pomodoro.running {
+                "Pause"
+            } else {
+                "Start"
+            };
             if ui.button(label).clicked() {
                 if state.pomodoro.running {
                     state.pause_pomodoro();
@@ -265,7 +386,13 @@ impl CatWindowUi {
             ui.separator();
             ui.menu_button("Focus time", |ui| {
                 for min in [15u32, 20, 25, 30, 40, 45, 50, 60] {
-                    if ui.selectable_label(state.settings.pomodoro_focus_min == min, format!("{min} min")).clicked() {
+                    if ui
+                        .selectable_label(
+                            state.settings.pomodoro_focus_min == min,
+                            format!("{min} min"),
+                        )
+                        .clicked()
+                    {
                         state.settings.pomodoro_focus_min = min;
                         if !state.pomodoro.running && state.pomodoro.mode == PomodoroMode::Focus {
                             state.pomodoro.remaining_sec = min * 60;
@@ -277,7 +404,13 @@ impl CatWindowUi {
             });
             ui.menu_button("Break time", |ui| {
                 for min in [5u32, 10, 15] {
-                    if ui.selectable_label(state.settings.pomodoro_rest_sec == min * 60, format!("{min} min")).clicked() {
+                    if ui
+                        .selectable_label(
+                            state.settings.pomodoro_rest_sec == min * 60,
+                            format!("{min} min"),
+                        )
+                        .clicked()
+                    {
                         state.settings.pomodoro_rest_sec = min * 60;
                         if !state.pomodoro.running && state.pomodoro.mode == PomodoroMode::Rest {
                             state.pomodoro.remaining_sec = min * 60;
@@ -300,7 +433,10 @@ impl CatWindowUi {
                 } else {
                     format!("Every {min} min")
                 };
-                if ui.selectable_label(state.settings.stretch_interval_min == min, text).clicked() {
+                if ui
+                    .selectable_label(state.settings.stretch_interval_min == min, text)
+                    .clicked()
+                {
                     state.settings.stretch_interval_min = min;
                     state.save_settings();
                     ui.close_menu();
@@ -322,7 +458,10 @@ impl CatWindowUi {
             state.editing_cat_name = true;
             ui.close_menu();
         }
-        if ui.checkbox(&mut state.settings.show_cat_name, "Show Comnyang name").changed() {
+        if ui
+            .checkbox(&mut state.settings.show_cat_name, "Show Comnyang name")
+            .changed()
+        {
             state.save_settings();
         }
         ui.separator();
@@ -338,9 +477,6 @@ impl CatWindowUi {
             .changed()
         {
             state.save_settings();
-            if !state.settings.click_through_enabled {
-                state.mouse_passthrough_active = false;
-            }
         }
         ui.menu_button("Record share clip", |ui| {
             if ui.button("Record 5s MP4").clicked() {
@@ -388,7 +524,10 @@ impl CatWindowUi {
         ui.menu_button("Size", |ui| {
             for &sz in PET_SIZE_OPTIONS {
                 if ui
-                    .selectable_label((state.settings.pet_size - sz).abs() < 1.0, format!("{sz:.0} × {sz:.0}"))
+                    .selectable_label(
+                        (state.settings.pet_size - sz).abs() < 1.0,
+                        format!("{sz:.0} × {sz:.0}"),
+                    )
                     .clicked()
                 {
                     state.settings.pet_size = sz;
@@ -403,7 +542,10 @@ impl CatWindowUi {
                 ("한국어", Language::Ko),
                 ("日本語", Language::Ja),
             ] {
-                if ui.selectable_label(state.settings.language == lang, label).clicked() {
+                if ui
+                    .selectable_label(state.settings.language == lang, label)
+                    .clicked()
+                {
                     state.set_language(lang);
                     ui.close_menu();
                 }
@@ -459,14 +601,21 @@ impl CatWindowUi {
                     ui.text_edit_singleline(&mut state.user_name_draft);
                     ui.horizontal(|ui| {
                         if ui.button("Save").clicked() {
-                            state.settings.user_name = state.user_name_draft.trim().chars().take(24).collect();
+                            state.settings.user_name =
+                                state.user_name_draft.trim().chars().take(24).collect();
                             state.save_settings();
                             state.editing_user_name = false;
                             if !state.settings.user_name.is_empty() {
                                 state.trigger_jump();
-                                audio.play_completion_meow(state.settings.task_complete_sound_volume);
+                                audio.play_completion_meow(
+                                    state.settings.task_complete_sound_volume,
+                                );
                                 let greeting = format!("Hi, {}!", state.settings.user_name);
-                                state.show_speech(greeting, SpeechKind::Notice, Some(Duration::from_millis(2200)));
+                                state.show_speech(
+                                    greeting,
+                                    SpeechKind::Notice,
+                                    Some(Duration::from_millis(2200)),
+                                );
                             }
                         }
                         if ui.button("Cancel").clicked() {
@@ -484,7 +633,8 @@ impl CatWindowUi {
                     ui.text_edit_singleline(&mut state.fixed_message_draft);
                     ui.horizontal(|ui| {
                         if ui.button("OK").clicked() {
-                            state.settings.fixed_message = state.fixed_message_draft.trim().chars().take(80).collect();
+                            state.settings.fixed_message =
+                                state.fixed_message_draft.trim().chars().take(80).collect();
                             state.save_settings();
                             state.editing_fixed_message = false;
                         }
@@ -502,14 +652,22 @@ impl CatWindowUi {
 
         if state.reminder_panel_open {
             let mut open = state.reminder_panel_open;
+            let frame = egui::Frame::none()
+                .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 250))
+                .stroke(Stroke::new(2.0_f32, Color32::BLACK))
+                .inner_margin(8.0);
             egui::Window::new("Reminders")
                 .open(&mut open)
                 .resizable(false)
-                .default_width(280.0)
+                .frame(frame)
+                .default_width(300.0)
                 .show(ctx, |ui| {
+                    ui.style_mut().visuals = egui::Visuals::light();
                     ui.horizontal(|ui| {
                         ui.label("HH:MM");
-                        ui.add(egui::TextEdit::singleline(&mut self.new_rem_time).desired_width(54.0));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.new_rem_time).desired_width(54.0),
+                        );
                         ui.checkbox(&mut self.new_rem_repeat_custom, "Days");
                     });
                     if self.new_rem_repeat_custom {
@@ -523,7 +681,7 @@ impl CatWindowUi {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.new_rem_msg)
                                 .hint_text("What should Comnyang remind you?")
-                                .desired_width(190.0),
+                                .desired_width(196.0),
                         );
                         if ui.button("Add").clicked() {
                             let days: Vec<u8> = self
@@ -532,7 +690,11 @@ impl CatWindowUi {
                                 .enumerate()
                                 .filter_map(|(i, &on)| if on { Some(i as u8) } else { None })
                                 .collect();
-                            let repeat = if self.new_rem_repeat_custom { "custom" } else { "none" };
+                            let repeat = if self.new_rem_repeat_custom {
+                                "custom"
+                            } else {
+                                "none"
+                            };
                             if state.add_reminder(
                                 self.new_rem_time.trim().to_string(),
                                 self.new_rem_msg.clone(),
@@ -564,65 +726,242 @@ impl CatWindowUi {
     }
 }
 
-fn draw_speech_bubble(ui: &mut egui::Ui, cat_rect: Rect, state: &mut AppState) {
-    let (text, bg, fg, show_pomo_controls) = if let Some(b) = &state.speech {
+/// Exact crisp pixel clock icon drawn inside `#reminder-clock-button` (`16×16` look).
+fn draw_pixel_clock_icon(painter: &egui::Painter, center: Pos2) {
+    let r = Rect::from_center_size(center, Vec2::splat(14.0));
+    painter.rect_stroke(r, 0.0, Stroke::new(1.5_f32, Color32::BLACK));
+    // Clock hands: vertical up + horizontal right
+    painter.line_segment(
+        [center, Pos2::new(center.x, center.y - 4.5)],
+        Stroke::new(1.5_f32, Color32::BLACK),
+    );
+    painter.line_segment(
+        [center, Pos2::new(center.x + 3.5, center.y)],
+        Stroke::new(1.5_f32, Color32::BLACK),
+    );
+}
+
+/// Exact `#purr-hearts` animation from `renderer/styles.css` lines 785–835 using `heart.svg`.
+fn draw_purr_hearts(
+    painter: &egui::Painter,
+    heart_tex_id: egui::TextureId,
+    cat_rect: Rect,
+    time_sec: f64,
+) {
+    let specs: &[(f32, f32, f32, f64)] = &[
+        (0.42, 0.18, 0.148, 0.0),
+        (0.53, 0.16, 0.118, 0.24),
+        (0.36, 0.23, 0.100, 0.48),
+    ];
+    for &(lx, ty, w_frac, delay) in specs {
+        let raw = ((time_sec - delay).max(0.0) % 1.05) / 1.05;
+        let t = (raw * 4.0).floor() as f32 / 4.0; // steps(4, end)
+        let (alpha, dy, dx, scale) = if t < 0.18 {
+            (0.65_f32, -7.0, 0.0, 0.78)
+        } else if t < 0.62 {
+            (1.0, -7.0 - (t - 0.18) / 0.44 * 15.0, (t - 0.18) / 0.44 * 5.0, 1.0)
+        } else {
+            let k = (t - 0.62) / 0.38;
+            (1.0 - k, -22.0 - k * 12.0, 5.0 + k * 4.0, 0.9 - k * 0.25)
+        };
+        let hw = cat_rect.width() * w_frac * scale;
+        let hh = hw * (6.0 / 8.0);
+        let cx = cat_rect.left() + cat_rect.width() * lx + dx;
+        let cy = cat_rect.top() - cat_rect.height() * 0.02 + cat_rect.height() * ty + dy;
+        let r = Rect::from_center_size(Pos2::new(cx, cy), Vec2::new(hw, hh));
+        painter.image(
+            heart_tex_id,
+            r,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+            Color32::from_rgba_unmultiplied(255, 255, 255, (alpha.clamp(0.0, 1.0) * 255.0) as u8),
+        );
+    }
+}
+
+/// Exact `#heat-steam` rising red bars from `renderer/styles.css` lines 930–962.
+fn draw_heat_steam(painter: &egui::Painter, cat_rect: Rect, heat: f32, time_sec: f64) {
+    let steam_opacity = ((heat - 0.5) * 2.0).clamp(0.0, 1.0);
+    let left_fracs = [0.32_f32, 0.47, 0.62, 0.39, 0.55];
+    let delays = [0.0_f64, 0.4, 0.8, 1.2, 1.6];
+    for i in 0..5 {
+        let t = (((time_sec + delays[i]) % 2.0) / 2.0) as f32;
+        let (dy_frac, scale_y, alpha) = if t < 0.4 {
+            let k = t / 0.4;
+            (-0.80 * k, 0.4 + 0.9 * k, 1.0)
+        } else if t < 0.7 {
+            let k = (t - 0.4) / 0.3;
+            (-0.80 - 0.70 * k, 1.3 - 0.3 * k, 1.0 - 0.2 * k)
+        } else {
+            let k = (t - 0.7) / 0.3;
+            (-1.50 - 0.70 * k, 1.0 - 0.5 * k, 0.8 * (1.0 - k))
+        };
+        let bw = (cat_rect.width() * 0.03).max(3.0);
+        let bh = (cat_rect.height() * 0.08 * scale_y).max(3.0);
+        let bx = cat_rect.left() - 5.0 + cat_rect.width() * left_fracs[i];
+        let base_y = cat_rect.top() + 4.0;
+        let top_y = base_y + bh * dy_frac - bh;
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(bx, top_y), Vec2::new(bw, bh)),
+            0.0,
+            Color32::from_rgba_unmultiplied(
+                0xFF,
+                0x45,
+                0x38,
+                (alpha * steam_opacity * 255.0).round().clamp(0.0, 255.0) as u8,
+            ),
+        );
+    }
+}
+
+/// Exact `#cat-thinking-dots` from `renderer/styles.css` lines 579–608 (white box, 3× 5×5 dots).
+fn draw_thinking_dots(painter: &egui::Painter, cat_rect: Rect, time_sec: f64) {
+    let center = Pos2::new(
+        cat_rect.center().x - cat_rect.width() * 0.39 - 19.0,
+        cat_rect.top() + cat_rect.height() * 0.07 + 7.5,
+    );
+    let dots_rect = Rect::from_center_size(center, Vec2::new(35.0, 15.0));
+    painter.rect_filled(dots_rect, 0.0, Color32::WHITE);
+    for idx in 0..3 {
+        let phase = (((time_sec - idx as f64 * 0.16).max(0.0) % 1.05) / 1.05) as f32;
+        let (alpha, dy) = if phase < 0.25 {
+            (0.25, 0.0)
+        } else if phase < 0.75 {
+            (1.0, -2.0)
+        } else {
+            (0.45, 0.0)
+        };
+        let p = Pos2::new(
+            dots_rect.left() + 7.0 + idx as f32 * 8.0,
+            dots_rect.center().y + dy,
+        );
+        painter.rect_filled(
+            Rect::from_center_size(p, Vec2::splat(5.0)),
+            0.0,
+            Color32::from_rgba_unmultiplied(17, 17, 17, (alpha * 255.0) as u8),
+        );
+    }
+}
+
+/// Exact `#cat-speech-bubble` with black border & triangle pointer (`::before` + `::after`).
+fn draw_speech_bubble(
+    ui: &mut egui::Ui,
+    cat_rect: Rect,
+    bubble_jump_y: f32,
+    state: &mut AppState,
+) -> Option<Rect> {
+    let (text, bg, fg, show_pomo_controls, opacity) = if let Some(b) = &state.speech {
         let (bg, fg) = match b.kind {
-            SpeechKind::Complete => (Color32::from_rgb(35, 163, 91), Color32::WHITE),
-            SpeechKind::Reminder | SpeechKind::Focus => (Color32::from_rgb(227, 59, 59), Color32::WHITE),
-            SpeechKind::Break => (Color32::WHITE, Color32::from_rgb(13, 61, 34)),
+            SpeechKind::Complete => (Color32::from_rgb(0x23, 0xA3, 0x5B), Color32::WHITE),
+            SpeechKind::Reminder | SpeechKind::Focus => {
+                (Color32::from_rgb(0xE3, 0x3B, 0x3B), Color32::WHITE)
+            }
+            SpeechKind::Break => (Color32::WHITE, Color32::from_rgb(0x0D, 0x3D, 0x22)),
             _ => (Color32::WHITE, Color32::from_rgb(17, 17, 17)),
         };
-        (b.text.clone(), bg, fg, false)
+        (b.text.clone(), bg, fg, false, 1.0_f32)
     } else if state.pomodoro.visible {
         let m = state.pomodoro.remaining_sec / 60;
         let s = state.pomodoro.remaining_sec % 60;
         let bg = match state.pomodoro.mode {
-            PomodoroMode::Focus => Color32::from_rgb(227, 59, 59),
-            PomodoroMode::Rest => Color32::from_rgb(35, 163, 91),
+            PomodoroMode::Focus => Color32::from_rgb(0xE3, 0x3B, 0x3B),
+            PomodoroMode::Rest => Color32::from_rgb(0x23, 0xA3, 0x5B),
         };
-        (format!("{m:02}:{s:02}"), bg, Color32::WHITE, true)
+        let op = if state.pomodoro.running { 1.0 } else { 0.68 };
+        (format!("{m:02}:{s:02}"), bg, Color32::WHITE, true, op)
     } else if !state.settings.fixed_message.is_empty() {
-        (state.settings.fixed_message.clone(), Color32::WHITE, Color32::from_rgb(17, 17, 17), false)
+        (
+            state.settings.fixed_message.clone(),
+            Color32::WHITE,
+            Color32::from_rgb(17, 17, 17),
+            false,
+            1.0,
+        )
     } else {
-        return;
+        return None;
     };
 
-    let extra_w = if show_pomo_controls { 48.0 } else { 0.0 };
-    let galley = ui.painter().layout_no_wrap(text, FontId::monospace(12.0), fg);
-    let bubble_size = Vec2::new(galley.size().x + 16.0 + extra_w, galley.size().y + 10.0);
+    let bg_c = Color32::from_rgba_unmultiplied(bg.r(), bg.g(), bg.b(), (opacity * 255.0) as u8);
+    let fg_c = Color32::from_rgba_unmultiplied(fg.r(), fg.g(), fg.b(), (opacity * 255.0) as u8);
+    let border_c = Color32::from_rgba_unmultiplied(0, 0, 0, (opacity * 255.0) as u8);
+
+    let extra_w = if show_pomo_controls { 46.0 } else { 0.0 };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text, FontId::monospace(13.0), fg_c);
+    let pad_x = if show_pomo_controls { 9.0 } else { 8.0 };
+    let bubble_size = Vec2::new(galley.size().x + pad_x * 2.0 + extra_w, galley.size().y + 11.0);
+    let bottom_y = cat_rect.top() - 4.0 + bubble_jump_y;
     let bubble_rect = Rect::from_center_size(
-        Pos2::new(cat_rect.center().x, cat_rect.top() - bubble_size.y * 0.5 - 10.0),
+        Pos2::new(cat_rect.center().x, bottom_y - bubble_size.y * 0.5),
         bubble_size,
     );
 
-    ui.painter().rect_filled(bubble_rect, 0.0, bg);
-    ui.painter().rect_stroke(bubble_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
+    // Bubble body + crisp 1px black border
+    ui.painter().rect_filled(bubble_rect, 0.0, bg_c);
+    ui.painter()
+        .rect_stroke(bubble_rect, 0.0, Stroke::new(1.0_f32, border_c));
+
+    // Exact CSS triangle tail pointer (`::before` 9×7 black, `::after` 7×5 filled)
+    let cx = bubble_rect.center().x;
+    let by = bubble_rect.bottom();
+    ui.painter().add(Shape::convex_polygon(
+        vec![
+            Pos2::new(cx - 4.5, by - 0.5),
+            Pos2::new(cx + 4.5, by - 0.5),
+            Pos2::new(cx, by + 6.5),
+        ],
+        border_c,
+        Stroke::NONE,
+    ));
+    ui.painter().add(Shape::convex_polygon(
+        vec![
+            Pos2::new(cx - 3.5, by - 1.0),
+            Pos2::new(cx + 3.5, by - 1.0),
+            Pos2::new(cx, by + 4.5),
+        ],
+        bg_c,
+        Stroke::NONE,
+    ));
+
     ui.painter().galley(
-        Pos2::new(bubble_rect.left() + 8.0, bubble_rect.center().y - galley.size().y * 0.5),
+        Pos2::new(
+            bubble_rect.left() + pad_x,
+            bubble_rect.center().y - galley.size().y * 0.5,
+        ),
         galley,
-        fg,
+        fg_c,
     );
 
     if show_pomo_controls {
         let btn_y = bubble_rect.center().y;
-        let pause_rect = Rect::from_center_size(Pos2::new(bubble_rect.right() - 32.0, btn_y), Vec2::splat(16.0));
-        let reset_rect = Rect::from_center_size(Pos2::new(bubble_rect.right() - 12.0, btn_y), Vec2::splat(16.0));
+        let pause_rect = Rect::from_center_size(
+            Pos2::new(bubble_rect.right() - 31.0, btn_y),
+            Vec2::splat(18.0),
+        );
+        let reset_rect = Rect::from_center_size(
+            Pos2::new(bubble_rect.right() - 11.0, btn_y),
+            Vec2::splat(18.0),
+        );
         let p_resp = ui.allocate_rect(pause_rect, Sense::click());
         let r_resp = ui.allocate_rect(reset_rect, Sense::click());
         ui.painter().rect_filled(pause_rect, 0.0, Color32::WHITE);
+        ui.painter()
+            .rect_stroke(pause_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
         ui.painter().rect_filled(reset_rect, 0.0, Color32::WHITE);
+        ui.painter()
+            .rect_stroke(reset_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
         ui.painter().text(
             pause_rect.center(),
             Align2::CENTER_CENTER,
             if state.pomodoro.running { "||" } else { "▶" },
-            FontId::monospace(8.0),
+            FontId::monospace(9.0),
             Color32::BLACK,
         );
         ui.painter().text(
             reset_rect.center(),
             Align2::CENTER_CENTER,
             "×",
-            FontId::monospace(10.0),
+            FontId::monospace(11.0),
             Color32::BLACK,
         );
         if p_resp.clicked() {
@@ -636,215 +975,6 @@ fn draw_speech_bubble(ui: &mut egui::Ui, cat_rect: Rect, state: &mut AppState) {
             state.reset_pomodoro();
         }
     }
-}
 
-/// Rasterizes the authentic pixel cat from `svg/cat-idle-follow-v2.svg` coordinates
-/// and `PartKind` silhouette masks + user spots + 4-layer tracking + heat/steam/hearts.
-fn draw_pixel_cat(painter: &egui::Painter, rect: Rect, state: &AppState, time_sec: f64) {
-    let base_rgb = parse_hex_rgb(&state.pattern.base_color);
-    let base_color = Color32::from_rgb(base_rgb[0], base_rgb[1], base_rgb[2]);
-    let lum = (0.299 * base_rgb[0] as f32 + 0.587 * base_rgb[1] as f32 + 0.114 * base_rgb[2] as f32) / 255.0;
-    let outline_color = if lum > 0.5 { Color32::BLACK } else { Color32::WHITE };
-
-    let eye_bg_rgb = parse_hex_rgb(&state.pattern.eye_bg_color);
-    let eye_bg = Color32::from_rgb(eye_bg_rgb[0], eye_bg_rgb[1], eye_bg_rgb[2]);
-    let common_eye = parse_hex_rgb(&state.pattern.eye_color);
-    let eye_l_rgb = if state.pattern.odd_eye {
-        parse_hex_rgb(&state.pattern.eye_color_left)
-    } else {
-        common_eye
-    };
-    let eye_r_rgb = if state.pattern.odd_eye {
-        parse_hex_rgb(&state.pattern.eye_color_right)
-    } else {
-        common_eye
-    };
-    let eye_l = Color32::from_rgb(eye_l_rgb[0], eye_l_rgb[1], eye_l_rgb[2]);
-    let eye_r = Color32::from_rgb(eye_r_rgb[0], eye_r_rgb[1], eye_r_rgb[2]);
-
-    // Map 40x40 pixel space inside rect
-    let scale = rect.width() / 40.0;
-    let jump_y = match state.pose {
-        CatPose::JumpIng => -18.0,
-        CatPose::JumpStart => -2.0,
-        _ => 0.0,
-    };
-    let breathe = (time_sec * 1.8).sin() as f32 * 0.35;
-    let origin = Pos2::new(rect.left() + 6.0 * scale, rect.top() + 3.0 * scale + jump_y + breathe);
-
-    let body_off = Vec2::new(state.tracking_body.0, state.tracking_body.1);
-    let face_off = Vec2::new(state.tracking_face.0, state.tracking_face.1);
-    let eye_off = Vec2::new(state.tracking_eyes.0, state.tracking_eyes.1);
-    let pupil_off = Vec2::new(state.tracking_pupil.0, state.tracking_pupil.1);
-
-    let tail_wag = ((time_sec * 1.6).sin() as f32) * if state.purring { 2.2 } else { 0.8 };
-    let paw_l_dy = if state.pose == CatPose::PressLeft { 2.0 } else { 0.0 };
-    let paw_r_dy = if state.pose == CatPose::PressRight { 2.0 } else { 0.0 };
-    let stretch_dy = if state.pose == CatPose::StretchPose { -2.0 } else { 0.0 };
-
-    // Helper: draw a silhouette part with optional 1px outline pass
-    let draw_part = |part: PartKind, ox: f32, oy: f32, fill_override: Option<Color32>| {
-        let (w, h) = part.cells();
-        if let Some(ov) = fill_override {
-            for y in 0..h {
-                for x in 0..w {
-                    if !part.in_silhouette(x, y) {
-                        continue;
-                    }
-                    let px = origin.x + (ox + x as f32) * scale;
-                    let py = origin.y + (oy + y as f32) * scale;
-                    painter.rect_filled(Rect::from_min_size(Pos2::new(px, py), Vec2::splat(scale + 0.5)), 0.0, ov);
-                }
-            }
-            return;
-        }
-        // Outline halo
-        for y in 0..h {
-            for x in 0..w {
-                if !part.in_silhouette(x, y) {
-                    continue;
-                }
-                let px = origin.x + (ox + x as f32) * scale;
-                let py = origin.y + (oy + y as f32) * scale;
-                painter.rect_filled(
-                    Rect::from_min_size(Pos2::new(px - scale * 0.6, py - scale * 0.6), Vec2::splat(scale * 2.2)),
-                    0.0,
-                    outline_color,
-                );
-            }
-        }
-        // Base fill
-        for y in 0..h {
-            for x in 0..w {
-                if !part.in_silhouette(x, y) {
-                    continue;
-                }
-                let px = origin.x + (ox + x as f32) * scale;
-                let py = origin.y + (oy + y as f32) * scale;
-                painter.rect_filled(Rect::from_min_size(Pos2::new(px, py), Vec2::splat(scale + 0.4)), 0.0, base_color);
-            }
-        }
-        // Pattern spots
-        for spot in state.pattern.spots(part) {
-            if !part.in_silhouette(spot.x, spot.y) {
-                continue;
-            }
-            let srgb = parse_hex_rgb(&spot.color);
-            let px = origin.x + (ox + spot.x as f32) * scale;
-            let py = origin.y + (oy + spot.y as f32) * scale;
-            painter.rect_filled(
-                Rect::from_min_size(Pos2::new(px, py), Vec2::splat(scale + 0.4)),
-                0.0,
-                Color32::from_rgb(srgb[0], srgb[1], srgb[2]),
-            );
-        }
-    };
-
-    // Draw back-to-front matching SVG layer order
-    draw_part(PartKind::Tail, 20.0 + body_off.x + tail_wag, 24.0 + body_off.y, None);
-    draw_part(PartKind::Body, 3.0 + body_off.x, 19.0 + body_off.y + stretch_dy, None);
-    draw_part(PartKind::LegFl, 6.0 + body_off.x, 25.0 + body_off.y + paw_l_dy, None);
-    draw_part(PartKind::LegFr, 15.0 + body_off.x, 25.0 + body_off.y + paw_r_dy, None);
-    draw_part(PartKind::EarL, 5.0 + face_off.x, 2.0 + face_off.y, None);
-    draw_part(PartKind::EarR, 17.0 + face_off.x, 2.0 + face_off.y, None);
-    draw_part(PartKind::Head, 3.0 + face_off.x, 4.0 + face_off.y, None);
-
-    // Heat / Stretch tint overlay
-    let (overlay_rgb, overlay_alpha) = if state.stretching_heat > 0.01 {
-        ([60, 180, 90], (state.stretching_heat * 0.42).clamp(0.0, 0.42))
-    } else if state.current_heat > 0.01 {
-        ([220, 40, 40], (state.current_heat * 0.7).clamp(0.0, 0.7))
-    } else {
-        ([0, 0, 0], 0.0)
-    };
-    if overlay_alpha > 0.01 {
-        let ov = Color32::from_rgba_unmultiplied(
-            overlay_rgb[0],
-            overlay_rgb[1],
-            overlay_rgb[2],
-            (overlay_alpha * 255.0) as u8,
-        );
-        draw_part(PartKind::Body, 3.0 + body_off.x, 19.0 + body_off.y + stretch_dy, Some(ov));
-        draw_part(PartKind::Head, 3.0 + face_off.x, 4.0 + face_off.y, Some(ov));
-    }
-
-    // Whiskers
-    for (wx, wy, ww) in [(0.0, 14.0, 5.0), (23.0, 14.0, 5.0), (0.0, 17.0, 6.0), (23.0, 17.0, 6.0)] {
-        painter.rect_filled(
-            Rect::from_min_size(
-                Pos2::new(origin.x + (wx + face_off.x) * scale, origin.y + (wy + face_off.y) * scale),
-                Vec2::new(ww * scale, scale),
-            ),
-            0.0,
-            base_color,
-        );
-    }
-
-    // Eyes (blinking every ~4s or closed when purring)
-    let blink = (time_sec % 4.0) > 3.85;
-    if state.purring || blink {
-        for ex in [7.0_f32, 16.0_f32] {
-            painter.rect_filled(
-                Rect::from_min_size(
-                    Pos2::new(origin.x + (ex + face_off.x + eye_off.x) * scale, origin.y + (12.0 + face_off.y + eye_off.y) * scale),
-                    Vec2::new(5.0 * scale, scale),
-                ),
-                0.0,
-                outline_color,
-            );
-        }
-    } else {
-        for (ex, pupil_col) in [(7.0_f32, eye_l), (16.0_f32, eye_r)] {
-            let bx = origin.x + (ex + face_off.x + eye_off.x) * scale;
-            let by = origin.y + (10.0 + face_off.y + eye_off.y) * scale;
-            painter.rect_filled(Rect::from_min_size(Pos2::new(bx, by + scale), Vec2::new(5.0 * scale, 3.0 * scale)), 0.0, eye_bg);
-            painter.rect_filled(Rect::from_min_size(Pos2::new(bx + scale, by), Vec2::new(3.0 * scale, 5.0 * scale)), 0.0, eye_bg);
-            let px = bx + scale + pupil_off.x * scale * 0.5;
-            let py = by + scale + pupil_off.y * scale * 0.5;
-            painter.rect_filled(Rect::from_min_size(Pos2::new(px, py), Vec2::splat(3.0 * scale)), 0.0, pupil_col);
-        }
-    }
-
-    // Scroll unroll paper visual
-    if state.pose == CatPose::Scroll {
-        let paper = Rect::from_min_size(
-            Pos2::new(origin.x + 8.0 * scale, origin.y + 24.0 * scale),
-            Vec2::new(12.0 * scale, 10.0 * scale),
-        );
-        painter.rect_filled(paper, 0.0, Color32::WHITE);
-        painter.rect_stroke(paper, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
-    }
-
-    // Purring pixel hearts
-    if state.purring {
-        for i in 0..3 {
-            let t = ((time_sec * 1.1 + i as f64 * 0.33) % 1.0) as f32;
-            let hx = rect.center().x + (-14.0 + i as f32 * 14.0) + t * 8.0;
-            let hy = rect.top() + 8.0 - t * 26.0;
-            let alpha = ((1.0 - t) * 255.0) as u8;
-            painter.text(
-                Pos2::new(hx, hy),
-                Align2::CENTER_CENTER,
-                "♥",
-                FontId::proportional(13.0),
-                Color32::from_rgba_unmultiplied(240, 80, 120, alpha),
-            );
-        }
-    }
-
-    // Red heat steam particles (heat > 0.5)
-    if state.current_heat > 0.5 {
-        let intensity = ((state.current_heat - 0.5) * 2.0).clamp(0.0, 1.0);
-        for i in 0..5 {
-            let t = ((time_sec * 0.9 + i as f64 * 0.2) % 1.0) as f32;
-            let sx = rect.left() + rect.width() * (0.30 + i as f32 * 0.09);
-            let sy = rect.top() + rect.height() * 0.12 - t * 24.0;
-            let alpha = ((1.0 - t) * intensity * 255.0) as u8;
-            painter.rect_filled(
-                Rect::from_min_size(Pos2::new(sx, sy), Vec2::new(3.0, 8.0)),
-                0.0,
-                Color32::from_rgba_unmultiplied(255, 69, 56, alpha),
-            );
-        }
-    }
+    Some(bubble_rect)
 }
