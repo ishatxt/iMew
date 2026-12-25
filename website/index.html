@@ -586,8 +586,7 @@
         <span class="section-kicker">Quick Start</span>
         <h2>Adopt your cat in under a minute</h2>
         <p>
-          Linux is our Tier-1 platform today (Linux Mint Cinnamon, Ubuntu, and Debian).
-          Windows and macOS builds are on the way.
+          Prebuilt native binaries for Linux, Windows, and macOS are published automatically to GitHub Releases.
         </p>
       </div>
 
@@ -595,15 +594,15 @@
         <div class="os-tabs" role="tablist" aria-label="Operating system">
           <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="linux">
             <span>Linux</span>
-            <span class="os-status status-live">Available Now</span>
+            <span class="os-status status-live">AppImage &amp; tar.gz</span>
           </button>
           <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="windows">
             <span>Windows</span>
-            <span class="os-status status-soon">Coming Soon</span>
+            <span class="os-status status-live">x86_64 zip</span>
           </button>
           <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">
             <span>macOS</span>
-            <span class="os-status status-soon">Coming Soon</span>
+            <span class="os-status status-live">arm64 &amp; x86_64</span>
           </button>
         </div>
 
@@ -614,8 +613,8 @@
               <div class="terminal-dots" aria-hidden="true">
                 <span></span><span></span><span></span>
               </div>
-              <span class="terminal-title">bash — Linux Mint / Ubuntu / Debian</span>
-              <button type="button" class="copy-btn" id="copy-linux-btn" aria-label="Copy Linux install commands">
+              <span class="terminal-title">bash — Run Linux AppImage (or build from source)</span>
+              <button type="button" class="copy-btn" id="copy-linux-btn" aria-label="Copy Linux commands">
                 <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="9" y="9" width="13" height="13" rx="2"></rect>
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -626,30 +625,40 @@
                 <span class="copy-label">Copy</span>
               </button>
             </div>
-            <pre class="terminal-code"><code id="linux-commands">git clone https://github.com/ishatxt/iMew.git
+            <pre class="terminal-code"><code id="linux-commands">chmod +x iMew-linux-x86_64.AppImage &amp;&amp; ./iMew-linux-x86_64.AppImage
+
+# Or build from source (Linux Mint / Ubuntu / Debian)
+git clone https://github.com/ishatxt/iMew.git
 cd iMew
 ./scripts/install-linux.sh
-~/.local/bin/imew install-hooks
-~/.local/bin/imew</code></pre>
+~/.local/bin/imew install-hooks</code></pre>
           </div>
 
           <div class="install-extras">
             <div class="extra-cmd">
-              <span class="extra-label">System-wide install:</span>
-              <button type="button" class="mini-copy" data-copy="./scripts/install-linux.sh --system" title="Click to copy">
-                <code>./scripts/install-linux.sh --system</code>
-              </button>
+              <a
+                class="btn btn-primary"
+                href="https://github.com/ishatxt/iMew/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download iMew-linux-x86_64.AppImage
+              </a>
             </div>
             <div class="extra-cmd">
-              <span class="extra-label">Verify hooks:</span>
-              <button type="button" class="mini-copy" data-copy="~/.local/bin/imew check-hooks" title="Click to copy">
-                <code>~/.local/bin/imew check-hooks</code>
-              </button>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/ishatxt/iMew/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download iMew-linux-x86_64.tar.gz
+              </a>
             </div>
             <div class="extra-cmd">
               <span class="extra-label">Wayland X11 mode:</span>
-              <button type="button" class="mini-copy" data-copy="WINIT_UNIX_BACKEND=x11 ~/.local/bin/imew" title="Click to copy">
-                <code>WINIT_UNIX_BACKEND=x11 ~/.local/bin/imew</code>
+              <button type="button" class="mini-copy" data-copy="WINIT_UNIX_BACKEND=x11 ./iMew-linux-x86_64.AppImage" title="Click to copy">
+                <code>WINIT_UNIX_BACKEND=x11 ./iMew-linux-x86_64.AppImage</code>
               </button>
             </div>
           </div>
@@ -658,19 +667,19 @@ cd iMew
         <!-- Windows Panel -->
         <div class="os-panel" data-os-panel="windows" role="tabpanel" hidden>
           <div class="soon-panel">
-            <span class="soon-badge">Windows • In Progress</span>
-            <h3>Native Windows build coming soon</h3>
+            <span class="os-status status-live">Windows x86_64</span>
+            <h3>Download portable zip for Windows</h3>
             <p>
-              The core Rust app is already platform-isolated so Windows overlay transparency,
-              global hooks, and system tray support plug right in next. Watch releases for updates.
+              Grab <code>iMew-windows-x86_64.zip</code> from the latest GitHub Release, extract it,
+              and launch <code>imew.exe</code> — no console window flash, no installer needed.
             </p>
             <a
-              class="btn btn-secondary"
-              href="https://github.com/ishatxt/iMew/releases"
+              class="btn btn-primary"
+              href="https://github.com/ishatxt/iMew/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Follow GitHub Releases
+              Download iMew-windows-x86_64.zip
             </a>
           </div>
         </div>
@@ -678,20 +687,30 @@ cd iMew
         <!-- macOS Panel -->
         <div class="os-panel" data-os-panel="macos" role="tabpanel" hidden>
           <div class="soon-panel">
-            <span class="soon-badge">macOS • In Progress</span>
-            <h3>Native macOS build coming soon</h3>
+            <span class="os-status status-live">macOS arm64 &amp; x86_64</span>
+            <h3>Download DMG for Apple Silicon or Intel</h3>
             <p>
-              Menu-bar tray integration, translucent floating window layering, and Apple Silicon
-              binaries will land after our Linux Mint release stabilizes.
+              Open the DMG matching your Mac and drag <code>iMew.app</code> into Applications.
+              Configured cleanly as a floating desktop overlay (<code>LSUIElement</code>).
             </p>
-            <a
-              class="btn btn-secondary"
-              href="https://github.com/ishatxt/iMew/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Follow GitHub Releases
-            </a>
+            <div class="install-extras">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/ishatxt/iMew/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download iMew-macos-arm64.dmg (Apple Silicon)
+              </a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/ishatxt/iMew/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Download iMew-macos-x86_64.dmg (Intel)
+              </a>
+            </div>
           </div>
         </div>
       </div>

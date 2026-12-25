@@ -4,6 +4,8 @@
 //! - `imew check-hooks` -> verifies which agent hooks are installed
 //! - `imew` (no args) -> launches the native transparent desktop pet GUI
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod assets;
 mod audio;
