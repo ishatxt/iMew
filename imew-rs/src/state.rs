@@ -114,6 +114,7 @@ pub enum AppEvent {
     TriggerJump,
     StartRecording { duration_sec: u32, gif: bool },
     RecorderStatus { ok: bool, message: String },
+    InputHookLost { diagnostic: String },
     Quit,
 }
 
@@ -185,7 +186,7 @@ pub struct Settings {
     pub pomodoro_focus_min: u32,
     #[serde(default = "default_pomodoro_rest")]
     pub pomodoro_rest_sec: u32,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub click_through_enabled: bool,
 }
 
@@ -224,7 +225,7 @@ impl Default for Settings {
             pet_position: None,
             pomodoro_focus_min: default_pomodoro_focus(),
             pomodoro_rest_sec: default_pomodoro_rest(),
-            click_through_enabled: true,
+            click_through_enabled: false,
         }
     }
 }
@@ -360,6 +361,9 @@ pub struct AppState {
     pub cat_visible: bool,
     pub mouse_passthrough_active: bool,
     pub global_cursor_pos: Option<(f64, f64)>,
+    pub last_global_move: Option<Instant>,
+    pub global_primary_down: bool,
+    pub last_interactive_rect: Option<eframe::egui::Rect>,
     pub editor_open: bool,
     pub license_open: bool,
     pub reminder_panel_open: bool,
@@ -369,11 +373,14 @@ pub struct AppState {
     pub pose: CatPose,
     pub press_toggle: bool,
     pub press_until: Option<Instant>,
+    pub last_key_event_at: Option<Instant>,
     pub scroll_until: Option<Instant>,
     pub stretch_started_at: Option<Instant>,
     pub jump_started_at: Option<Instant>,
     pub hunting_until: Option<Instant>,
     pub purring: bool,
+    pub purr_until: Option<Instant>,
+    pub last_drag_ended_at: Option<Instant>,
     pub drag_stretch_t: f32,
     pub cursor_dx: f32,
     pub cursor_dy: f32,
@@ -428,6 +435,9 @@ impl AppState {
             cat_visible: true,
             mouse_passthrough_active: false,
             global_cursor_pos: None,
+            last_global_move: None,
+            global_primary_down: false,
+            last_interactive_rect: None,
             editor_open: false,
             license_open: false,
             reminder_panel_open: false,
@@ -435,11 +445,14 @@ impl AppState {
             pose: CatPose::Idle,
             press_toggle: false,
             press_until: None,
+            last_key_event_at: None,
             scroll_until: None,
             stretch_started_at: None,
             jump_started_at: None,
             hunting_until: None,
             purring: false,
+            purr_until: None,
+            last_drag_ended_at: None,
             drag_stretch_t: 0.0,
             cursor_dx: 0.0,
             cursor_dy: 0.0,
@@ -498,6 +511,13 @@ impl AppState {
             return;
         }
         let now = Instant::now();
+        // Debounce duplicate rdev + focused-egui key events within 15ms
+        if let Some(prev) = self.last_key_event_at {
+            if now.duration_since(prev) < Duration::from_millis(15) {
+                return;
+            }
+        }
+        self.last_key_event_at = Some(now);
         self.key_timestamps.push(now);
         self.press_toggle = !self.press_toggle;
         self.press_until = Some(now + PRESS_RELEASE);
@@ -890,6 +910,22 @@ impl AppState {
             Language::Ko => format!("{who}, 다시 집중하자냥!"),
             Language::Ja => format!("{who}、また集中するにゃ！"),
             Language::En => format!("{who}, back to focus!"),
+        }
+    }
+
+    pub fn tr_pet_purr(&self) -> &'static str {
+        match self.settings.language {
+            Language::Ko => "그르릉~ 기분 좋다냥!",
+            Language::Ja => "ゴロゴロ…うれしいにゃ！",
+            Language::En => "Purrr~ so cozy!",
+        }
+    }
+
+    pub fn tr_click_meow(&self) -> &'static str {
+        match self.settings.language {
+            Language::Ko => "냥! 왜 불렀냥?",
+            Language::Ja => "にゃ！呼んだ？",
+            Language::En => "Meow! Need a break?",
         }
     }
 }

@@ -20,8 +20,8 @@ pub enum GlobalInputEvent {
     KeyPress,
     KeyRelease,
     MouseMove { x: f64, y: f64 },
-    MouseButtonDown,
-    MouseButtonUp,
+    MouseButtonDown { primary: bool },
+    MouseButtonUp { primary: bool },
     Wheel { delta_y: i64 },
 }
 
@@ -60,5 +60,9 @@ impl GlobalInputHook {
 
     pub fn status(&self) -> &InputHookStatus {
         &self.status
+    }
+
+    pub fn is_active(&self) -> bool {
+        false
     }
 }

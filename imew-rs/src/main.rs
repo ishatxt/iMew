@@ -64,16 +64,24 @@ fn main() {
     let data_dir = state::app_data_dir();
     let initial_settings = state::load_settings(&data_dir);
 
+    let init_pet = initial_settings.pet_size.clamp(60.0, 240.0);
+    let init_w = (init_pet + 200.0).max(320.0);
+    let init_h = (init_pet + 240.0).max(360.0);
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Comnyang")
-        .with_inner_size([380.0, 420.0])
+        .with_inner_size([init_w, init_h])
         .with_decorations(false)
         .with_transparent(true)
         .with_always_on_top()
         .with_taskbar(false);
 
     if let Some(pos) = initial_settings.pet_position {
-        if pos.x.is_finite() && pos.y.is_finite() {
+        if pos.x.is_finite()
+            && pos.y.is_finite()
+            && (-200.0..=10000.0).contains(&pos.x)
+            && (-200.0..=10000.0).contains(&pos.y)
+        {
             viewport = viewport.with_position([pos.x, pos.y]);
         }
     }

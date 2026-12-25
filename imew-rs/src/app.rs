@@ -34,6 +34,7 @@ pub struct ImewApp {
     license_ui: LicenseWindowUi,
     started_at: Instant,
     last_frame: Instant,
+    initialized_passthrough: bool,
 }
 
 impl ImewApp {
@@ -72,6 +73,7 @@ impl ImewApp {
             license_ui: LicenseWindowUi::new(),
             started_at: now,
             last_frame: now,
+            initialized_passthrough: false,
         };
 
         if !app._input_hook.status().active {
@@ -116,21 +118,56 @@ impl ImewApp {
                     }
                     GlobalInputEvent::MouseMove { x, y } => {
                         self.state.global_cursor_pos = Some((x, y));
-                        let outer = ctx.input(|i| i.viewport().outer_rect);
-                        if let Some(rect) = outer {
-                            let ppp = ctx.pixels_per_point().max(1.0);
-                            let lx = (x as f32) / ppp;
-                            let ly = (y as f32) / ppp;
+                        self.state.last_global_move = Some(Instant::now());
+                        let ppp = ctx.pixels_per_point().max(1.0);
+                        let lx = (x as f32) / ppp;
+                        let ly = (y as f32) / ppp;
+                        let win_rect = ctx
+                            .input(|i| i.viewport().outer_rect.or(i.viewport().inner_rect));
+                        if let Some(rect) = win_rect {
                             let cx = rect.center().x;
                             let cy = rect.top() + rect.height() * 0.42;
                             self.state.cursor_dx = lx - cx;
                             self.state.cursor_dy = ly - cy;
+
+                            // Immediately unlock click-through from global cursor coords
+                            // (never wait for egui's deadlocked hover_pos()).
+                            if self.state.settings.click_through_enabled
+                                && self.state.mouse_passthrough_active
+                            {
+                                if let Some(hit) = self.state.last_interactive_rect {
+                                    let screen_hit = hit.translate(rect.min.to_vec2());
+                                    if screen_hit.contains(egui::Pos2::new(lx, ly)) {
+                                        self.state.mouse_passthrough_active = false;
+                                        ctx.send_viewport_cmd(
+                                            egui::ViewportCommand::MousePassthrough(false),
+                                        );
+                                    }
+                                }
+                            }
                         }
                     }
-                    GlobalInputEvent::KeyRelease
-                    | GlobalInputEvent::MouseButtonDown
-                    | GlobalInputEvent::MouseButtonUp => {}
+                    GlobalInputEvent::MouseButtonDown { primary } => {
+                        if primary {
+                            self.state.global_primary_down = true;
+                        }
+                    }
+                    GlobalInputEvent::MouseButtonUp { primary } => {
+                        if primary {
+                            self.state.global_primary_down = false;
+                        }
+                    }
+                    GlobalInputEvent::KeyRelease => {}
                 },
+                AppEvent::InputHookLost { diagnostic } => {
+                    // Hard failsafe: never allow click-through deadlock if rdev dies.
+                    self.state.last_global_move = None;
+                    if self.state.mouse_passthrough_active {
+                        self.state.mouse_passthrough_active = false;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+                    }
+                    self.state.show_toast(diagnostic);
+                }
                 AppEvent::ToggleCatVisibility => {
                     self.state.cat_visible = !self.state.cat_visible;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.state.cat_visible));
@@ -140,11 +177,14 @@ impl ImewApp {
                     self.state.settings.click_through_enabled =
                         !self.state.settings.click_through_enabled;
                     self.state.save_settings();
-                    if !self.state.settings.click_through_enabled
-                        && self.state.mouse_passthrough_active
-                    {
+                    if !self.state.settings.click_through_enabled {
                         self.state.mouse_passthrough_active = false;
                         ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+                    } else if !self._input_hook.is_active() {
+                        self.state.mouse_passthrough_active = false;
+                        ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+                        self.state
+                            .show_toast("Global mouse hook unavailable; keeping cat clickable.");
                     }
                     sync_tray = true;
                 }
@@ -254,8 +294,18 @@ impl eframe::App for ImewApp {
                 .play_reminder_alert(self.state.settings.task_complete_sound_volume);
         }
 
+        if !self.initialized_passthrough {
+            self.initialized_passthrough = true;
+            self.state.mouse_passthrough_active = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+        }
+
         // Primary frameless, transparent, dynamically click-through Cat overlay viewport
-        let input_hook_active = self._input_hook.status().active;
+        let input_hook_active = self._input_hook.is_active();
+        if !input_hook_active && self.state.mouse_passthrough_active {
+            self.state.mouse_passthrough_active = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+        }
         self.cat_ui.show(
             ctx,
             &mut self.state,
@@ -303,9 +353,19 @@ impl eframe::App for ImewApp {
             });
         }
 
-        // Smooth 60Hz whenever visible so 0.12s idle blink, breathing, tail sway, and ear twitches
-        // stay fluid; drop to low-power 250ms polling only while hidden.
-        let interval = if self.state.cat_visible {
+        // Keep smooth 60 FPS whenever visible or any animation/interaction is active;
+        // drop to low-power 250ms polling only while completely hidden and idle.
+        let active_anim = self.state.cat_visible
+            || self.state.purring
+            || self.state.drag_stretch_t > 0.001
+            || self.state.stretch_started_at.is_some()
+            || self.state.jump_started_at.is_some()
+            || self.state.press_until.is_some()
+            || self.state.scroll_until.is_some()
+            || self.state.hunting_until.is_some()
+            || self.state.agent_thinking
+            || self.state.pomodoro.running;
+        let interval = if active_anim {
             Duration::from_millis(16)
         } else {
             Duration::from_millis(250)

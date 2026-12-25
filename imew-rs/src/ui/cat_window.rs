@@ -4,7 +4,7 @@
 //! reminder button & panel, `heart.svg` purr hearts, `#ff4538` heat steam, smooth drag-stretch,
 //! HiDPI-safe dynamic click-through, and the full right-click context menu.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, TextureHandle, TextureOptions,
@@ -17,13 +17,34 @@ use crate::state::{
 };
 use crate::ui::cat_renderer::{build_heart_image, render_cat_frame};
 
+const DRAG_START_THRESHOLD_PX: f32 = 4.0;
+const PURR_IDLE_TIMEOUT_MS: u64 = 420;
+const PURR_LEAVE_GRACE_MS: u64 = 260;
+const CLICK_PURR_DURATION_MS: u64 = 950;
+const GLOBAL_CURSOR_STALE_SECS: f32 = 3.0;
+
+struct PendingDrag {
+    press_local: Pos2,
+    press_global_phys: Option<(f64, f64)>,
+    press_win_pos: Option<Pos2>,
+}
+
 pub struct CatWindowUi {
     new_rem_time: String,
     new_rem_msg: String,
     new_rem_repeat_custom: bool,
     new_rem_days: [bool; 7],
+    pending_drag: Option<PendingDrag>,
     dragging_cat: bool,
     drag_elapsed: f32,
+    drag_start_win_pos: Option<Pos2>,
+    drag_start_cursor_phys: Option<(f64, f64)>,
+    drag_start_local: Option<Pos2>,
+    drag_saw_global_down: bool,
+    wm_drag_moved: bool,
+    last_sent_outer_pos: Option<Pos2>,
+    last_pet_size: f32,
+    purr_from_click: bool,
     cat_texture: Option<TextureHandle>,
     heart_texture: Option<TextureHandle>,
 }
@@ -41,8 +62,17 @@ impl CatWindowUi {
             new_rem_msg: String::new(),
             new_rem_repeat_custom: false,
             new_rem_days: [false; 7],
+            pending_drag: None,
             dragging_cat: false,
             drag_elapsed: 0.0,
+            drag_start_win_pos: None,
+            drag_start_cursor_phys: None,
+            drag_start_local: None,
+            drag_saw_global_down: false,
+            wm_drag_moved: false,
+            last_sent_outer_pos: None,
+            last_pet_size: 120.0,
+            purr_from_click: false,
             cat_texture: None,
             heart_texture: None,
         }
@@ -58,6 +88,17 @@ impl CatWindowUi {
         dt: f32,
         input_hook_active: bool,
     ) {
+        let now = Instant::now();
+
+        // Keep transparent window tightly sized to the selected pet size + bubble headroom
+        let pet_size = state.settings.pet_size.clamp(60.0, 240.0);
+        if (self.last_pet_size - pet_size).abs() > 0.5 {
+            self.last_pet_size = pet_size;
+            let w = (pet_size + 200.0).max(320.0);
+            let h = (pet_size + 240.0).max(360.0);
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(w, h)));
+        }
+
         // Focused-window keyboard / scroll fallback (complements global `rdev` hook)
         ctx.input(|i| {
             if !state.editing_cat_name && !state.editing_user_name && !state.editing_fixed_message {
@@ -93,6 +134,19 @@ impl CatWindowUi {
             }
         }
 
+        // Expire purr timer smoothly so stroking/clicking feels natural (never flickers off in 16ms)
+        if state.purring {
+            let expired = state.purr_until.map(|u| now >= u).unwrap_or(false);
+            if expired || self.dragging_cat || state.pose != CatPose::Idle {
+                state.purring = false;
+                state.purr_until = None;
+                self.purr_from_click = false;
+                audio.set_purring(false);
+            }
+        } else {
+            self.purr_from_click = false;
+        }
+
         // Rasterize exact pixel-grid cat frame for the current pose/animation tick
         let frame = render_cat_frame(state, time_sec);
         let tex_id = match &mut self.cat_texture {
@@ -125,7 +179,7 @@ impl CatWindowUi {
         let panel_frame = egui::Frame::none().fill(Color32::TRANSPARENT);
         egui::CentralPanel::default().frame(panel_frame).show(ctx, |ui| {
             let avail = ui.available_rect_before_wrap();
-            let cat_size = state.settings.pet_size.clamp(60.0, 240.0);
+            let cat_size = pet_size;
             // Match `renderer/styles.css`: `--cat-top: 22.5%` (leaves steam & speech bubble headroom)
             let cat_top = avail.top() + avail.height() * 0.225;
             let base_cat_rect = Rect::from_center_size(
@@ -152,42 +206,234 @@ impl CatWindowUi {
                 Vec2::new(draw_w, draw_h),
             );
 
-            // Interactive hit zone closely matches rendered cat silhouette
-            let hit_rect = base_cat_rect.union(sprite_rect).shrink2(Vec2::new(4.0, 4.0));
+            // Interactive hit zone closely matches rendered cat silhouette.
+            // Allocated before non-overlapping controls so nothing steals cat events.
+            let hit_rect = base_cat_rect.union(sprite_rect).expand(2.0);
             let cat_resp = ui.allocate_rect(hit_rect, Sense::click_and_drag());
-            if cat_resp.drag_started_by(egui::PointerButton::Primary) {
-                self.dragging_cat = true;
-                self.drag_elapsed = 0.0;
-                state.pose = CatPose::DragStretch;
-                ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-            }
-            let wm_released = self.dragging_cat
-                && self.drag_elapsed > 0.25
-                && !ctx.input(|i| i.pointer.primary_down());
-            if cat_resp.drag_stopped() || wm_released {
-                self.dragging_cat = false;
-                self.drag_elapsed = 0.0;
-                if let Some(outer) = ctx.input(|i| i.viewport().outer_rect) {
-                    state.settings.pet_position = Some(PetPosition {
-                        x: outer.left(),
-                        y: outer.top(),
-                    });
-                    state.save_settings();
+
+            let ppp = ctx.pixels_per_point().max(1.0);
+            let outer_opt = ctx.input(|i| i.viewport().outer_rect.or(i.viewport().inner_rect));
+            let pointer_down = ctx.input(|i| i.pointer.primary_down());
+            let pointer_press_origin = ctx.input(|i| i.pointer.press_origin());
+            let pointer_pos = ctx.input(|i| i.pointer.interact_pos().or(i.pointer.hover_pos()));
+
+            // Deterministic reminder clock button rect (excluded from drag-start so clicking it never drags the cat)
+            let rem_btn_rect = if state.settings.show_reminder_button_outside {
+                Some(Rect::from_min_size(
+                    Pos2::new(
+                        base_cat_rect.center().x + cat_size * 0.28,
+                        base_cat_rect.top() + cat_size * 0.04,
+                    ),
+                    Vec2::splat(24.0),
+                ))
+            } else {
+                None
+            };
+
+            // ── Drag Threshold (> 4px) + StartDrag + OuterPosition fallback ──
+            if !self.dragging_cat {
+                if pointer_down && state.stretch_started_at.is_none() {
+                    if let Some(origin) = pointer_press_origin {
+                        let on_rem_btn = rem_btn_rect
+                            .map(|r| r.contains(origin))
+                            .unwrap_or(false);
+                        if self.pending_drag.is_none() && hit_rect.contains(origin) && !on_rem_btn {
+                            self.pending_drag = Some(PendingDrag {
+                                press_local: origin,
+                                press_global_phys: state.global_cursor_pos,
+                                press_win_pos: outer_opt.map(|r| r.min),
+                            });
+                        }
+                    }
+                    if let Some(pending) = &self.pending_drag {
+                        let moved_local = pointer_pos
+                            .map(|p| (p - pending.press_local).length())
+                            .unwrap_or(0.0);
+                        let moved_global = match (pending.press_global_phys, state.global_cursor_pos)
+                        {
+                            (Some((sx, sy)), Some((gx, gy))) => {
+                                ((gx - sx) as f32 / ppp).hypot((gy - sy) as f32 / ppp)
+                            }
+                            _ => 0.0,
+                        };
+                        if moved_local.max(moved_global) > DRAG_START_THRESHOLD_PX {
+                            self.dragging_cat = true;
+                            self.drag_elapsed = 0.0;
+                            self.drag_start_win_pos =
+                                pending.press_win_pos.or_else(|| outer_opt.map(|r| r.min));
+                            self.drag_start_cursor_phys =
+                                pending.press_global_phys.or(state.global_cursor_pos);
+                            self.drag_start_local = Some(pending.press_local);
+                            self.drag_saw_global_down = state.global_primary_down;
+                            self.wm_drag_moved = false;
+                            self.last_sent_outer_pos = None;
+                            self.pending_drag = None;
+
+                            // Stop purring immediately when picked up
+                            state.purring = false;
+                            state.purr_until = None;
+                            audio.set_purring(false);
+                            state.pose = CatPose::DragStretch;
+                            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        }
+                    }
+                } else {
+                    self.pending_drag = None;
+                }
+            } else {
+                if state.global_primary_down {
+                    self.drag_saw_global_down = true;
+                }
+
+                // Detect whether the Linux WM accepted StartDrag by observing outer_rect delta
+                if let (Some(start_win), Some(cur_outer)) = (self.drag_start_win_pos, outer_opt) {
+                    if self.last_sent_outer_pos.is_none()
+                        && (cur_outer.min - start_win).length() > 1.5
+                    {
+                        self.wm_drag_moved = true;
+                    }
+                }
+
+                // Smooth OuterPosition fallback if compositor ignored StartDrag (common on Cinnamon/XWayland)
+                if !self.wm_drag_moved && self.drag_elapsed > 0.055 {
+                    let target_pos = match (
+                        self.drag_start_win_pos,
+                        self.drag_start_cursor_phys,
+                        state.global_cursor_pos,
+                    ) {
+                        (Some(start_win), Some((sx, sy)), Some((gx, gy))) => {
+                            let dx = (gx - sx) as f32 / ppp;
+                            let dy = (gy - sy) as f32 / ppp;
+                            if dx.abs() > 1.0 || dy.abs() > 1.0 {
+                                Some(Pos2::new(start_win.x + dx, start_win.y + dy))
+                            } else {
+                                None
+                            }
+                        }
+                        _ => match (outer_opt, pointer_pos, self.drag_start_local) {
+                            (Some(cur_outer), Some(cur_local), Some(start_local)) => {
+                                let delta = cur_local - start_local;
+                                if delta.length() > 1.0 {
+                                    Some(cur_outer.min + delta)
+                                } else {
+                                    None
+                                }
+                            }
+                            _ => None,
+                        },
+                    };
+                    if let Some(target) = target_pos {
+                        let moved = self
+                            .last_sent_outer_pos
+                            .map(|prev| (target - prev).length() > 0.5)
+                            .unwrap_or(true);
+                        if moved {
+                            self.last_sent_outer_pos = Some(target);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(target));
+                        }
+                    }
+                }
+
+                let global_released = self.drag_saw_global_down && !state.global_primary_down;
+                let egui_released = self.drag_elapsed > 0.12 && !pointer_down;
+                if cat_resp.drag_stopped() || global_released || egui_released {
+                    self.dragging_cat = false;
+                    self.drag_elapsed = 0.0;
+                    self.drag_saw_global_down = false;
+                    self.wm_drag_moved = false;
+                    let save_pos = self.last_sent_outer_pos.or_else(|| outer_opt.map(|r| r.min));
+                    self.last_sent_outer_pos = None;
+                    state.last_drag_ended_at = Some(now);
+                    if let Some(pos) = save_pos {
+                        state.settings.pet_position = Some(PetPosition { x: pos.x, y: pos.y });
+                        state.save_settings();
+                    }
                 }
             }
 
-            // Head-petting purr detection (only in Idle pose while hovering cat)
-            let pointer_hover =
-                cat_resp.hovered() && !self.dragging_cat && state.pose == CatPose::Idle;
-            if pointer_hover {
-                let moving = ctx.input(|i| i.pointer.delta().length() > 1.2);
-                if moving && !state.purring {
-                    state.purring = true;
-                    audio.set_purring(true);
+            // ── Primary Click & Double-Click Reactions (only when not dragging) ──
+            if !self.dragging_cat {
+                let click_on_rem_btn = pointer_press_origin
+                    .zip(rem_btn_rect)
+                    .map(|(p, r)| r.contains(p))
+                    .unwrap_or(false);
+                if !click_on_rem_btn {
+                    let vol = state.settings.task_complete_sound_volume;
+                    if cat_resp.double_clicked() && state.stretch_started_at.is_none() {
+                        state.purring = false;
+                        state.purr_until = None;
+                        self.purr_from_click = false;
+                        audio.set_purring(false);
+                        state.trigger_jump();
+                        if vol > 0.0 {
+                            audio.play_completion_meow(vol);
+                        }
+                        state.show_speech(
+                            state.tr_click_meow(),
+                            SpeechKind::Notice,
+                            Some(Duration::from_millis(1800)),
+                        );
+                    } else if cat_resp.clicked() && state.pose == CatPose::Idle {
+                        state.purring = true;
+                        self.purr_from_click = true;
+                        state.purr_until = Some(now + Duration::from_millis(CLICK_PURR_DURATION_MS));
+                        audio.set_purring(true);
+                        if vol > 0.0 {
+                            audio.play_completion_meow((vol * 0.65).clamp(0.05, 1.0));
+                        }
+                        state.show_speech(
+                            state.tr_pet_purr(),
+                            SpeechKind::Notice,
+                            Some(Duration::from_millis(1600)),
+                        );
+                    }
                 }
-            } else if state.purring {
+            }
+
+            // ── Head/Body Petting & Stroking (matches JS PURR_IDLE_TIMEOUT_MS / GRACE) ──
+            let can_pet = !self.dragging_cat
+                && self.pending_drag.is_none()
+                && state.pose == CatPose::Idle;
+            if can_pet && cat_resp.hovered() {
+                let moving = ctx.input(|i| i.pointer.delta().length() > 0.35);
+                let in_pet_zone = pointer_pos
+                    .map(|p| {
+                        let nx = (p.x - base_cat_rect.left()) / base_cat_rect.width().max(1.0);
+                        let ny = (p.y - base_cat_rect.top()) / base_cat_rect.height().max(1.0);
+                        let dx = (nx - 0.50) / 0.44;
+                        let dy = (ny - 0.42) / 0.40;
+                        dx * dx + dy * dy <= 1.0
+                    })
+                    .unwrap_or(false);
+                if in_pet_zone && moving {
+                    if !state.purring {
+                        state.purring = true;
+                        audio.set_purring(true);
+                    }
+                    let next_until = now + Duration::from_millis(PURR_IDLE_TIMEOUT_MS);
+                    if !self.purr_from_click
+                        || state.purr_until.map(|u| next_until > u).unwrap_or(true)
+                    {
+                        state.purr_until = Some(next_until);
+                    }
+                }
+            } else if state.purring && !can_pet {
                 state.purring = false;
+                state.purr_until = None;
+                self.purr_from_click = false;
                 audio.set_purring(false);
+            } else if state.purring && !self.purr_from_click {
+                // Short leave grace so gentle strokes don't flicker off when cursor grazes edge
+                let grace = now + Duration::from_millis(PURR_LEAVE_GRACE_MS);
+                match state.purr_until {
+                    Some(cur) if cur > grace => {
+                        state.purr_until = Some(grace);
+                    }
+                    None => {
+                        state.purr_until = Some(grace);
+                    }
+                    _ => {}
+                }
             }
 
             // Paint the crisp pixel cat sprite (nearest-neighbor, zero blur)
@@ -257,16 +503,7 @@ impl CatWindowUi {
             }
 
             // Reminder clock button (`#reminder-clock-button`: crisp 24x24 pixel clock icon)
-            let mut rem_btn_rect = None;
-            if state.settings.show_reminder_button_outside {
-                let btn_rect = Rect::from_min_size(
-                    Pos2::new(
-                        base_cat_rect.center().x + cat_size * 0.28,
-                        base_cat_rect.top() + cat_size * 0.04,
-                    ),
-                    Vec2::splat(24.0),
-                );
-                rem_btn_rect = Some(btn_rect);
+            if let Some(btn_rect) = rem_btn_rect {
                 let btn_resp = ui.allocate_rect(btn_rect, Sense::click());
                 let fill = if btn_resp.hovered() {
                     Color32::from_rgb(242, 242, 242)
@@ -282,15 +519,20 @@ impl CatWindowUi {
                 }
             }
 
-            // Context menu on right-click
-            cat_resp.context_menu(|ui| {
-                self.build_context_menu(ui, state, event_tx);
-            });
+            // Context menu on right-click (suppressed right after finishing a drag, matching JS 350ms guard)
+            let post_drag_guard = state
+                .last_drag_ended_at
+                .map(|t| now.duration_since(t) < Duration::from_millis(350))
+                .unwrap_or(false);
+            if !self.dragging_cat && !post_drag_guard {
+                cat_resp.context_menu(|ui| {
+                    self.build_context_menu(ctx, ui, state, event_tx, input_hook_active);
+                });
+            }
 
-            // ── HiDPI-safe Dynamic Click-Through ──
-            // Never trap the user in MousePassthrough(true):
-            // Only activate passthrough when the global `rdev` cursor hook is active AND
-            // both `global_cursor_pos` and `inner_rect` are available!
+            // ── HiDPI-safe Dynamic Click-Through (Global Cursor + outer_rect) ──
+            // Never relies on egui hover_pos() to exit passthrough.
+            // Fails open (MousePassthrough(false)) if rdev is unavailable or stale.
             let menu_or_dialog_open = state.editing_cat_name
                 || state.editing_user_name
                 || state.editing_fixed_message
@@ -304,21 +546,26 @@ impl CatWindowUi {
             if let Some(bub) = bubble_rect {
                 interactive = interactive.union(bub.expand(8.0));
             }
+            state.last_interactive_rect = Some(interactive);
+
+            let global_cursor_fresh = state
+                .last_global_move
+                .map(|t| now.duration_since(t).as_secs_f32() < GLOBAL_CURSOR_STALE_SECS)
+                .unwrap_or(false);
 
             let want_passthrough = if state.settings.click_through_enabled
                 && input_hook_active
+                && global_cursor_fresh
                 && !self.dragging_cat
+                && self.pending_drag.is_none()
                 && !menu_or_dialog_open
             {
-                let ppp = ctx.pixels_per_point().max(1.0);
-                let inner_opt = ctx.input(|i| i.viewport().inner_rect);
-                match (state.global_cursor_pos, inner_opt) {
-                    (Some((gx, gy)), Some(inner)) => {
-                        let local = Pos2::new(
-                            (gx as f32 / ppp) - inner.left(),
-                            (gy as f32 / ppp) - inner.top(),
-                        );
-                        !interactive.contains(local)
+                let win_opt = ctx.input(|i| i.viewport().outer_rect.or(i.viewport().inner_rect));
+                match (state.global_cursor_pos, win_opt) {
+                    (Some((gx, gy)), Some(win)) => {
+                        let screen_cursor = Pos2::new(gx as f32 / ppp, gy as f32 / ppp);
+                        let screen_hit = interactive.translate(win.min.to_vec2());
+                        !screen_hit.contains(screen_cursor)
                     }
                     _ => false, // Fail open so the cat is always clickable
                 }
@@ -338,9 +585,11 @@ impl CatWindowUi {
 
     fn build_context_menu(
         &self,
+        ctx: &egui::Context,
         ui: &mut egui::Ui,
         state: &mut AppState,
         event_tx: &crossbeam_channel::Sender<AppEvent>,
+        input_hook_active: bool,
     ) {
         ui.label(format!("Comnyang v{}", crate::state::APP_VERSION));
         ui.separator();
@@ -477,6 +726,14 @@ impl CatWindowUi {
             .changed()
         {
             state.save_settings();
+            if !state.settings.click_through_enabled {
+                state.mouse_passthrough_active = false;
+                ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+            } else if !input_hook_active {
+                state.mouse_passthrough_active = false;
+                ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
+                state.show_toast("Global mouse hook unavailable; keeping cat clickable.");
+            }
         }
         ui.menu_button("Record share clip", |ui| {
             if ui.button("Record 5s MP4").clicked() {
@@ -554,6 +811,10 @@ impl CatWindowUi {
         ui.separator();
         if ui.button("License").clicked() {
             let _ = event_tx.send(AppEvent::OpenLicense);
+            ui.close_menu();
+        }
+        if ui.button("Hide Comnyang").clicked() {
+            let _ = event_tx.send(AppEvent::ToggleCatVisibility);
             ui.close_menu();
         }
         if ui.button("Quit").clicked() {

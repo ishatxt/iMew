@@ -16,7 +16,7 @@ use rdev::{listen, Event, EventType};
 use super::{GlobalInputEvent, InputHookStatus, WakeCallback};
 use crate::state::AppEvent;
 
-const MOUSE_MOVE_THROTTLE: Duration = Duration::from_millis(16);
+const MOUSE_MOVE_THROTTLE: Duration = Duration::from_millis(10);
 
 pub fn is_wayland_session() -> bool {
     let backend = std::env::var("WINIT_UNIX_BACKEND").unwrap_or_default();
@@ -33,18 +33,20 @@ pub fn is_wayland_session() -> bool {
 
 pub struct GlobalInputHook {
     status: InputHookStatus,
+    runtime_active: Arc<AtomicBool>,
     _alive: Arc<AtomicBool>,
 }
 
 impl GlobalInputHook {
     pub fn start(tx: Sender<AppEvent>, wake: WakeCallback) -> Self {
         let alive = Arc::new(AtomicBool::new(true));
+        let runtime_active = Arc::new(AtomicBool::new(false));
         let has_display = std::env::var("DISPLAY").map(|d| !d.is_empty()).unwrap_or(false);
         let wayland = is_wayland_session();
 
         if !has_display {
             let diagnostic = if wayland {
-                "Wayland session detected without X11 DISPLAY; global hooks disabled (launch with WINIT_UNIX_BACKEND=x11 on XWayland for global typing/cursor reactions).".to_string()
+                "Wayland session detected without X11 DISPLAY; global hooks disabled (click-through auto-disabled).".to_string()
             } else {
                 "No X11 DISPLAY found; global input hooks disabled.".to_string()
             };
@@ -54,6 +56,7 @@ impl GlobalInputHook {
                     active: false,
                     diagnostic,
                 },
+                runtime_active,
                 _alive: alive,
             };
         }
@@ -64,12 +67,16 @@ impl GlobalInputHook {
             );
         }
 
+        runtime_active.store(true, Ordering::Release);
         let alive_flag = alive.clone();
+        let active_flag = runtime_active.clone();
         let spawn_res = thread::Builder::new()
             .name("imew-input-linux".into())
             .spawn(move || {
                 let mut last_move = Instant::now() - MOUSE_MOVE_THROTTLE;
                 let mut last_pos: (f64, f64) = (f64::NAN, f64::NAN);
+                let tx_ev = tx.clone();
+                let wake_ev = wake.clone();
 
                 let result = panic::catch_unwind(AssertUnwindSafe(|| {
                     listen(move |event: Event| {
@@ -79,8 +86,12 @@ impl GlobalInputHook {
                         let mapped = match event.event_type {
                             EventType::KeyPress(_) => Some(GlobalInputEvent::KeyPress),
                             EventType::KeyRelease(_) => Some(GlobalInputEvent::KeyRelease),
-                            EventType::ButtonPress(_) => Some(GlobalInputEvent::MouseButtonDown),
-                            EventType::ButtonRelease(_) => Some(GlobalInputEvent::MouseButtonUp),
+                            EventType::ButtonPress(btn) => Some(GlobalInputEvent::MouseButtonDown {
+                                primary: matches!(btn, rdev::Button::Left),
+                            }),
+                            EventType::ButtonRelease(btn) => Some(GlobalInputEvent::MouseButtonUp {
+                                primary: matches!(btn, rdev::Button::Left),
+                            }),
                             EventType::Wheel { delta_y, .. } => {
                                 if delta_y != 0 {
                                     Some(GlobalInputEvent::Wheel { delta_y })
@@ -93,7 +104,7 @@ impl GlobalInputHook {
                                 let dx = (x - last_pos.0).abs();
                                 let dy = (y - last_pos.1).abs();
                                 if now.duration_since(last_move) >= MOUSE_MOVE_THROTTLE
-                                    && (last_pos.0.is_nan() || dx >= 1.0 || dy >= 1.0)
+                                    && (last_pos.0.is_nan() || dx >= 0.5 || dy >= 0.5)
                                 {
                                     last_move = now;
                                     last_pos = (x, y);
@@ -108,29 +119,45 @@ impl GlobalInputHook {
                             let should_wake = matches!(
                                 ev,
                                 GlobalInputEvent::KeyPress
-                                    | GlobalInputEvent::MouseButtonDown
+                                    | GlobalInputEvent::MouseButtonDown { .. }
+                                    | GlobalInputEvent::MouseButtonUp { .. }
                                     | GlobalInputEvent::Wheel { .. }
                                     | GlobalInputEvent::MouseMove { .. }
                             );
-                            if tx.send(AppEvent::GlobalInput(ev)).is_ok() && should_wake {
-                                wake();
+                            if tx_ev.send(AppEvent::GlobalInput(ev)).is_ok() && should_wake {
+                                wake_ev();
                             }
                         }
                     })
                 }));
 
-                match result {
-                    Ok(Ok(())) => log::info!("global input hook listener exited"),
+                // If rdev::listen exits or fails, immediately mark hooks inactive so
+                // Auto Click-Through fails open and the cat can never become unclickable.
+                active_flag.store(false, Ordering::Release);
+                let diagnostic = match result {
+                    Ok(Ok(())) => {
+                        log::info!("global input hook listener exited");
+                        "Global input hook stopped; click-through disabled safely.".to_string()
+                    }
                     Ok(Err(err)) => {
                         log::warn!(
-                            "global input hook unavailable ({err:?}); falling back to focused-window input"
+                            "global input hook unavailable ({err:?}); forcing click-through off"
                         );
+                        "Global input hook unavailable; click-through disabled safely.".to_string()
                     }
                     Err(_) => {
                         log::warn!(
-                            "global input hook panicked in platform backend; recovered safely and falling back to focused-window input"
+                            "global input hook panicked in platform backend; recovered safely and disabled click-through"
                         );
+                        "Global input hook stopped unexpectedly; click-through disabled safely."
+                            .to_string()
                     }
+                };
+                if tx
+                    .send(AppEvent::InputHookLost { diagnostic })
+                    .is_ok()
+                {
+                    wake();
                 }
             });
 
@@ -147,10 +174,12 @@ impl GlobalInputHook {
                         active: true,
                         diagnostic,
                     },
+                    runtime_active,
                     _alive: alive,
                 }
             }
             Err(err) => {
+                runtime_active.store(false, Ordering::Release);
                 let diagnostic = format!("Could not spawn global input hook thread: {err}");
                 log::warn!("{diagnostic}");
                 Self {
@@ -158,6 +187,7 @@ impl GlobalInputHook {
                         active: false,
                         diagnostic,
                     },
+                    runtime_active,
                     _alive: alive,
                 }
             }
@@ -167,10 +197,15 @@ impl GlobalInputHook {
     pub fn status(&self) -> &InputHookStatus {
         &self.status
     }
+
+    pub fn is_active(&self) -> bool {
+        self.status.active && self.runtime_active.load(Ordering::Acquire)
+    }
 }
 
 impl Drop for GlobalInputHook {
     fn drop(&mut self) {
         self._alive.store(false, Ordering::Relaxed);
+        self.runtime_active.store(false, Ordering::Release);
     }
 }
