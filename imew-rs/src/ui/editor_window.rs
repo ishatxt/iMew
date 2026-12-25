@@ -195,7 +195,7 @@ impl EditorWindowUi {
                     ui.painter().rect_stroke(
                         rect,
                         3.0,
-                        Stroke::new(if selected { 2.0 } else { 1.0 }, if selected { Color32::WHITE } else { Color32::GRAY }),
+                        Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, if selected { Color32::WHITE } else { Color32::GRAY }),
                     );
                     if resp.clicked() {
                         self.active_color = (*hex).to_string();
@@ -391,7 +391,7 @@ impl EditorWindowUi {
             let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
             let painter = ui.painter();
             painter.rect_filled(rect, 3.0, canvas_bg);
-            painter.rect_stroke(rect, 3.0, Stroke::new(1.0, Color32::from_rgb(58, 58, 58)));
+            painter.rect_stroke(rect, 3.0, Stroke::new(1.0_f32, Color32::from_rgb(58, 58, 58)));
 
             {
                 let spots = spot_map(state.pattern.spots(part));
@@ -410,7 +410,7 @@ impl EditorWindowUi {
                             };
                             painter.rect_filled(cell_rect, 0.0, fill);
                         }
-                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(0.4, grid_col));
+                        painter.rect_stroke(cell_rect, 0.0, Stroke::new(0.4_f32, grid_col));
                     }
                 }
             }

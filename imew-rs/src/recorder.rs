@@ -87,6 +87,8 @@ pub fn start_share_recording(
     });
     wake();
 
+    let tx_thread = tx.clone();
+    let wake_thread = wake.clone();
     let spawn_res = thread::Builder::new()
         .name("imew-ffmpeg".into())
         .spawn(move || {
@@ -147,22 +149,22 @@ pub fn start_share_recording(
                 Ok(out) if out.status.success() => {
                     let msg = format!("Saved clip: {}", out_path.display());
                     log::info!("{msg}");
-                    let _ = tx.send(AppEvent::RecorderStatus { ok: true, message: msg });
+                    let _ = tx_thread.send(AppEvent::RecorderStatus { ok: true, message: msg });
                 }
                 Ok(out) => {
                     let stderr = String::from_utf8_lossy(&out.stderr);
                     let tail = stderr.lines().last().unwrap_or("ffmpeg exited with an error");
                     let msg = format!("Recording failed: {tail}");
                     log::warn!("{msg}");
-                    let _ = tx.send(AppEvent::RecorderStatus { ok: false, message: msg });
+                    let _ = tx_thread.send(AppEvent::RecorderStatus { ok: false, message: msg });
                 }
                 Err(err) => {
                     let msg = format!("Could not launch ffmpeg: {err}");
                     log::warn!("{msg}");
-                    let _ = tx.send(AppEvent::RecorderStatus { ok: false, message: msg });
+                    let _ = tx_thread.send(AppEvent::RecorderStatus { ok: false, message: msg });
                 }
             }
-            wake();
+            wake_thread();
         });
 
     if let Err(err) = spawn_res {

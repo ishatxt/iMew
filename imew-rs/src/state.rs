@@ -801,6 +801,7 @@ impl AppState {
         let today = now.format("%Y-%m-%d").to_string();
         let hhmm = format!("{:02}:{:02}", now.hour(), now.minute());
         let weekday_sun0 = now.weekday().num_days_from_sunday() as u8;
+        let caller = self.caller_name();
         let mut fired_text: Option<String> = None;
         let mut changed = false;
 
@@ -813,7 +814,7 @@ impl AppState {
             }
             reminder.last_triggered_date = today.clone();
             changed = true;
-            fired_text = Some(format!("{} \"{}\" ({})", self.caller_name(), reminder.message, reminder.time));
+            fired_text = Some(format!("{caller} \"{}\" ({})", reminder.message, reminder.time));
             if reminder.repeat == "none" {
                 reminder.enabled = false;
             }

@@ -6,8 +6,10 @@
 
 use std::sync::Arc;
 
+#[cfg(not(target_os = "linux"))]
 use crossbeam_channel::Sender;
 
+#[cfg(not(target_os = "linux"))]
 use crate::state::AppEvent;
 
 pub type WakeCallback = Arc<dyn Fn() + Send + Sync>;

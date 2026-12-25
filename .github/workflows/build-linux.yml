@@ -1,0 +1,69 @@
+name: Build Linux Release (imew-rs)
+
+on:
+  push:
+    paths:
+      - "imew-rs/**"
+      - ".github/workflows/build-linux.yml"
+  pull_request:
+    paths:
+      - "imew-rs/**"
+      - ".github/workflows/build-linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: imew-rs
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            pkg-config \
+            libasound2-dev \
+            libx11-dev \
+            libxi-dev \
+            libxtst-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libdbus-1-dev \
+            libgl1-mesa-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: imew-rs
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Package Linux artifact
+        run: |
+          mkdir -p dist
+          cp target/release/imew dist/imew
+          cp assets/comnyang-logo.png dist/imew.png
+          cp scripts/install-linux.sh dist/install-linux.sh
+          tar -czf imew-linux-x86_64.tar.gz -C dist .
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: imew-linux-x86_64
+          path: imew-rs/imew-linux-x86_64.tar.gz
+          if-no-files-found: error

@@ -107,7 +107,7 @@ impl CatWindowUi {
                 let dots_pos = Pos2::new(cat_rect.left() - 10.0, cat_rect.top() + 18.0);
                 let dots_rect = Rect::from_center_size(dots_pos, Vec2::new(28.0, 14.0));
                 ui.painter().rect_filled(dots_rect, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(dots_rect, 0.0, Stroke::new(1.0, Color32::BLACK));
+                ui.painter().rect_stroke(dots_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
                 let phase = ((time_sec * 3.0) as usize) % 3;
                 for idx in 0..3 {
                     let active = idx == phase;
@@ -134,7 +134,7 @@ impl CatWindowUi {
                 );
                 let bg = Rect::from_center_size(badge_pos + Vec2::new(0.0, 6.0), galley.size() + Vec2::new(14.0, 6.0));
                 ui.painter().rect_filled(bg, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(bg, 0.0, Stroke::new(1.0, Color32::BLACK));
+                ui.painter().rect_stroke(bg, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
                 ui.painter().galley(bg.center() - galley.size() * 0.5, galley, Color32::BLACK);
             }
 
@@ -155,7 +155,7 @@ impl CatWindowUi {
                 );
                 let btn_resp = ui.allocate_rect(btn_rect, Sense::click());
                 ui.painter().rect_filled(btn_rect, 0.0, Color32::WHITE);
-                ui.painter().rect_stroke(btn_rect, 0.0, Stroke::new(1.0, Color32::BLACK));
+                ui.painter().rect_stroke(btn_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
                 ui.painter().text(
                     btn_rect.center(),
                     Align2::CENTER_CENTER,
@@ -596,7 +596,7 @@ fn draw_speech_bubble(ui: &mut egui::Ui, cat_rect: Rect, state: &mut AppState) {
     );
 
     ui.painter().rect_filled(bubble_rect, 0.0, bg);
-    ui.painter().rect_stroke(bubble_rect, 0.0, Stroke::new(1.0, Color32::BLACK));
+    ui.painter().rect_stroke(bubble_rect, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
     ui.painter().galley(
         Pos2::new(bubble_rect.left() + 8.0, bubble_rect.center().y - galley.size().y * 0.5),
         galley,
@@ -812,7 +812,7 @@ fn draw_pixel_cat(painter: &egui::Painter, rect: Rect, state: &AppState, time_se
             Vec2::new(12.0 * scale, 10.0 * scale),
         );
         painter.rect_filled(paper, 0.0, Color32::WHITE);
-        painter.rect_stroke(paper, 0.0, Stroke::new(1.0, Color32::BLACK));
+        painter.rect_stroke(paper, 0.0, Stroke::new(1.0_f32, Color32::BLACK));
     }
 
     // Purring pixel hearts
