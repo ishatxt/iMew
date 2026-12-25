@@ -188,7 +188,11 @@ pub struct Settings {
     pub pomodoro_rest_sec: u32,
     #[serde(default)]
     pub click_through_enabled: bool,
+    #[serde(default)]
+    pub settings_version: u32,
 }
+
+pub const CURRENT_SETTINGS_VERSION: u32 = 2;
 
 fn default_stretch_interval() -> u32 {
     30
@@ -226,6 +230,7 @@ impl Default for Settings {
             pomodoro_focus_min: default_pomodoro_focus(),
             pomodoro_rest_sec: default_pomodoro_rest(),
             click_through_enabled: false,
+            settings_version: CURRENT_SETTINGS_VERSION,
         }
     }
 }
@@ -326,6 +331,13 @@ pub fn load_settings(data_dir: &Path) -> Settings {
         if let Ok(mut settings) = serde_json::from_str::<Settings>(&raw) {
             settings.pet_size = settings.pet_size.clamp(40.0, 400.0);
             settings.task_complete_sound_volume = settings.task_complete_sound_volume.clamp(0.0, 1.0);
+            // Safe one-time migration: older builds defaulted `clickThroughEnabled` to `true`,
+            // which can lock the cat out of mouse input on Linux Mint until reset.
+            if settings.settings_version < CURRENT_SETTINGS_VERSION {
+                settings.click_through_enabled = false;
+                settings.settings_version = CURRENT_SETTINGS_VERSION;
+                let _ = save_settings(data_dir, &settings);
+            }
             return settings;
         }
     }
@@ -361,6 +373,7 @@ pub struct AppState {
     pub cat_visible: bool,
     pub mouse_passthrough_active: bool,
     pub global_cursor_pos: Option<(f64, f64)>,
+    pub global_mouse_moves: u64,
     pub last_global_move: Option<Instant>,
     pub global_primary_down: bool,
     pub last_interactive_rect: Option<eframe::egui::Rect>,
@@ -435,6 +448,7 @@ impl AppState {
             cat_visible: true,
             mouse_passthrough_active: false,
             global_cursor_pos: None,
+            global_mouse_moves: 0,
             last_global_move: None,
             global_primary_down: false,
             last_interactive_rect: None,

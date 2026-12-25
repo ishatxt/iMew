@@ -74,7 +74,8 @@ fn main() {
         .with_decorations(false)
         .with_transparent(true)
         .with_always_on_top()
-        .with_taskbar(false);
+        .with_taskbar(false)
+        .with_mouse_passthrough(false);
 
     if let Some(pos) = initial_settings.pet_position {
         if pos.x.is_finite()

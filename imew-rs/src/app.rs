@@ -118,32 +118,39 @@ impl ImewApp {
                     }
                     GlobalInputEvent::MouseMove { x, y } => {
                         self.state.global_cursor_pos = Some((x, y));
+                        self.state.global_mouse_moves =
+                            self.state.global_mouse_moves.saturating_add(1);
                         self.state.last_global_move = Some(Instant::now());
                         let ppp = ctx.pixels_per_point().max(1.0);
                         let lx = (x as f32) / ppp;
                         let ly = (y as f32) / ppp;
-                        let win_rect = ctx
-                            .input(|i| i.viewport().outer_rect.or(i.viewport().inner_rect));
-                        if let Some(rect) = win_rect {
+                        let outer_rect = ctx.input(|i| i.viewport().outer_rect);
+                        let eye_rect = outer_rect.or_else(|| ctx.input(|i| i.viewport().inner_rect));
+                        if let Some(rect) = eye_rect {
                             let cx = rect.center().x;
                             let cy = rect.top() + rect.height() * 0.42;
                             self.state.cursor_dx = lx - cx;
                             self.state.cursor_dy = ly - cy;
+                        }
 
-                            // Immediately unlock click-through from global cursor coords
-                            // (never wait for egui's deadlocked hover_pos()).
-                            if self.state.settings.click_through_enabled
-                                && self.state.mouse_passthrough_active
+                        // Immediately unlock click-through from global cursor coords
+                        // (never wait for egui's deadlocked hover_pos()).
+                        if self.state.mouse_passthrough_active {
+                            let should_unlock = if !self.state.settings.click_through_enabled {
+                                true
+                            } else if let (Some(rect), Some(hit)) =
+                                (outer_rect, self.state.last_interactive_rect)
                             {
-                                if let Some(hit) = self.state.last_interactive_rect {
-                                    let screen_hit = hit.translate(rect.min.to_vec2());
-                                    if screen_hit.contains(egui::Pos2::new(lx, ly)) {
-                                        self.state.mouse_passthrough_active = false;
-                                        ctx.send_viewport_cmd(
-                                            egui::ViewportCommand::MousePassthrough(false),
-                                        );
-                                    }
-                                }
+                                let screen_hit = hit.translate(rect.min.to_vec2());
+                                screen_hit.contains(egui::Pos2::new(lx, ly))
+                            } else {
+                                true
+                            };
+                            if should_unlock {
+                                self.state.mouse_passthrough_active = false;
+                                ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(
+                                    false,
+                                ));
                             }
                         }
                     }
@@ -160,8 +167,10 @@ impl ImewApp {
                     GlobalInputEvent::KeyRelease => {}
                 },
                 AppEvent::InputHookLost { diagnostic } => {
-                    // Hard failsafe: never allow click-through deadlock if rdev dies.
+                    // Hard failsafe: never allow click-through deadlock or stuck drag if rdev dies.
+                    self.state.global_mouse_moves = 0;
                     self.state.last_global_move = None;
+                    self.state.global_primary_down = false;
                     if self.state.mouse_passthrough_active {
                         self.state.mouse_passthrough_active = false;
                         ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
@@ -302,7 +311,11 @@ impl eframe::App for ImewApp {
 
         // Primary frameless, transparent, dynamically click-through Cat overlay viewport
         let input_hook_active = self._input_hook.is_active();
-        if !input_hook_active && self.state.mouse_passthrough_active {
+        if (!self.state.settings.click_through_enabled
+            || !input_hook_active
+            || self.state.global_mouse_moves < 2)
+            && self.state.mouse_passthrough_active
+        {
             self.state.mouse_passthrough_active = false;
             ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
         }
