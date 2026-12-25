@@ -64,7 +64,7 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/imew dist/imew
-          cp assets/comnyang-logo.png dist/imew.png
+          cp assets/imew-logo.png dist/imew.png
           cp scripts/install-linux.sh dist/install-linux.sh
           tar -czf imew-linux-x86_64.tar.gz -C dist .
 
@@ -91,7 +91,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          name: "Comnyang ${{ steps.tag.outputs.name }} (Linux)"
+          name: "iMew ${{ steps.tag.outputs.name }} (Linux)"
           generate_release_notes: true
           files: |
             imew-rs/imew-linux-x86_64.tar.gz

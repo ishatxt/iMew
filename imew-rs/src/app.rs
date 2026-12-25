@@ -358,7 +358,7 @@ impl eframe::App for ImewApp {
         if self.state.editor_open {
             let editor_id = egui::ViewportId::from_hash_of("imew-pattern-editor");
             let builder = egui::ViewportBuilder::default()
-                .with_title("Comnyang Pattern Editor")
+                .with_title("iMew Pattern Editor")
                 .with_inner_size([920.0, 620.0])
                 .with_min_inner_size([720.0, 480.0]);
             ctx.show_viewport_immediate(editor_id, builder, |ctx, _class| {
@@ -373,7 +373,7 @@ impl eframe::App for ImewApp {
         if self.state.license_open {
             let license_id = egui::ViewportId::from_hash_of("imew-license");
             let builder = egui::ViewportBuilder::default()
-                .with_title("Comnyang License")
+                .with_title("iMew License")
                 .with_inner_size([400.0, 380.0])
                 .with_resizable(false);
             ctx.show_viewport_immediate(license_id, builder, |ctx, _class| {

@@ -16,7 +16,7 @@ use crate::presets::{load_active_pattern, write_json_atomic, PatternData};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const LEMON_LICENSE_API_BASE: &str = "https://api.lemonsqueezy.com/v1/licenses";
-pub const LANDING_PAGE_URL: &str = "https://comnyang.com";
+pub const LANDING_PAGE_URL: &str = "https://ishatxt.github.io/iMew/";
 pub const AGENT_ACTIVE_TTL: Duration = Duration::from_secs(10 * 60);
 pub const DEFAULT_PET_SIZE: f32 = 120.0;
 pub const PET_SIZE_OPTIONS: &[f32] = &[60.0, 80.0, 100.0, 120.0, 140.0, 160.0, 200.0, 240.0];
@@ -198,7 +198,7 @@ fn default_stretch_interval() -> u32 {
     30
 }
 fn default_cat_name() -> String {
-    "Comnyang".to_string()
+    "iMew".to_string()
 }
 fn default_sound_volume() -> f32 {
     0.25
@@ -315,7 +315,7 @@ pub fn app_data_dir() -> PathBuf {
             }
         }
     }
-    if let Some(proj) = ProjectDirs::from("com", "comnyang", "imew") {
+    if let Some(proj) = ProjectDirs::from("io.github", "ishatxt", "imew") {
         let dir = proj.config_dir().to_path_buf();
         let _ = fs::create_dir_all(&dir);
         return dir;

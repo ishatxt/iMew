@@ -4,9 +4,9 @@
   if (window.electronAPI) return;
 
   const STORAGE_KEYS = {
-    pattern: "comnyang_pattern_v1",
-    customPresets: "comnyang_custom_presets_v1",
-    settings: "comnyang_settings_v1",
+    pattern: "imew_pattern_v1",
+    customPresets: "imew_custom_presets_v1",
+    settings: "imew_settings_v1",
   };
 
   const DEFAULT_BASE_COLOR = "#1A1A1A";
@@ -18,7 +18,7 @@
     stretchIntervalMin: 30,
     reminders: [],
     language: normalizeLanguage(navigator.language || "en"),
-    catName: "Comnyang",
+    catName: "iMew",
     userName: "",
     showCatName: true,
     fixedMessage: "",
@@ -275,7 +275,7 @@
       try {
         cb(payload);
       } catch (err) {
-        console.error(`[Comnyang web-bridge] listener error on ${channel}:`, err);
+        console.error(`[iMew web-bridge] listener error on ${channel}:`, err);
       }
     }
   }
@@ -287,7 +287,7 @@
 
   let bc = null;
   try {
-    bc = new BroadcastChannel("comnyang-ipc");
+    bc = new BroadcastChannel("imew-ipc");
     bc.addEventListener("message", (event) => {
       const msg = event && event.data;
       if (!msg || typeof msg.channel !== "string") return;
@@ -308,7 +308,7 @@
     }
     if (window.parent && window.parent !== window) {
       try {
-        window.parent.postMessage({ source: "comnyang-ipc", channel, payload }, "*");
+        window.parent.postMessage({ source: "imew-ipc", channel, payload }, "*");
       } catch {
         // Ignore cross-origin errors
       }
@@ -318,7 +318,7 @@
   function notifyHost(type, payload) {
     if (window.parent && window.parent !== window) {
       try {
-        window.parent.postMessage({ source: "comnyang-host", type, payload }, "*");
+        window.parent.postMessage({ source: "imew-host", type, payload }, "*");
       } catch {
         // Ignore errors
       }
@@ -327,7 +327,7 @@
 
   window.addEventListener("message", (event) => {
     const data = event && event.data;
-    if (!data || data.source !== "comnyang-ipc" || typeof data.channel !== "string") return;
+    if (!data || data.source !== "imew-ipc" || typeof data.channel !== "string") return;
     emitLocal(data.channel, data.payload);
   });
 
@@ -380,7 +380,7 @@
   function getPomodoroStateSnapshot() {
     const s = getSettings();
     return (
-      readStorage("comnyang_pomodoro_state_v1", null) || {
+      readStorage("imew_pomodoro_state_v1", null) || {
         visible: false,
         running: false,
         mode: "focus",
@@ -395,7 +395,7 @@
   function exportFilename(name) {
     const presetName = typeof name === "string" && name.trim() ? name.trim() : "custom";
     const safe = presetName.replace(/[^a-z0-9가-힣_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "custom";
-    return `comnyang-pattern-${safe}.json`;
+    return `imew-pattern-${safe}.json`;
   }
 
   function uniquePresetName(name, presets) {
@@ -435,7 +435,7 @@
 
     window.addEventListener("wheel", (e) => {
       const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
-      if (window.name === "comnyang-editor-frame" || tag === "input" || tag === "textarea") return;
+      if (window.name === "imew-editor-frame" || tag === "input" || tag === "textarea") return;
       notifyHost("iframe-wheel", { deltaY: e.deltaY });
     }, { passive: true });
   }
@@ -571,10 +571,10 @@
 
     catNameGet: async () => {
       const s = getSettings();
-      return { name: s.catName || "Comnyang", visible: s.showCatName !== false };
+      return { name: s.catName || "iMew", visible: s.showCatName !== false };
     },
     catNameSet: async (name) => {
-      const next = String(name || "").trim().slice(0, 24) || "Comnyang";
+      const next = String(name || "").trim().slice(0, 24) || "iMew";
       const s = updateSettings({ catName: next });
       const payload = { name: s.catName, visible: s.showCatName !== false };
       broadcast("cat-name-changed", payload);
@@ -682,7 +682,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = id && target[0] ? exportFilename(target[0].name) : "comnyang-custom-presets.json";
+      a.download = id && target[0] ? exportFilename(target[0].name) : "imew-custom-presets.json";
       document.body.appendChild(a);
       a.click();
       a.remove();

@@ -506,7 +506,7 @@ impl EditorWindowUi {
                     let all = load_custom_presets(&state.data_dir);
                     if !all.is_empty() {
                         if let Some(path) = rfd::FileDialog::new()
-                            .set_file_name("comnyang-custom-presets.json")
+                            .set_file_name("imew-custom-presets.json")
                             .save_file()
                         {
                             if export_custom_presets(&path, &all).is_ok() {

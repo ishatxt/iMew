@@ -1,4 +1,4 @@
-//! Exact 1:1 software pixel-grid SVG rasterizer for Comnyang / iMew.
+//! Exact 1:1 software pixel-grid SVG rasterizer for iMew.
 //! Reproduces every original SVG (`cat-idle-follow-v2.svg`, `press-left.svg`, `press-right.svg`,
 //! `scroll-unroll.svg`, `jump-start.svg`, `jump-ing.svg`, `stretch-pose-default.svg`,
 //! `stretch-start.svg`, `stretch-end.svg`, and `heart.svg`) with:

@@ -12,7 +12,7 @@ const bundledFfmpegPath = require("ffmpeg-static");
 
 const IS_MAC = process.platform === "darwin";
 const IS_WINDOWS = process.platform === "win32";
-const IS_SMOKE_TEST = process.argv.includes("--comnyang-smoke-test");
+const IS_SMOKE_TEST = process.argv.includes("--imew-smoke-test");
 
 if (IS_WINDOWS && !process.env.PREBUILDS_ONLY) {
   process.env.PREBUILDS_ONLY = "1";
@@ -55,18 +55,18 @@ function logError(...args) {
 }
 
 process.on("uncaughtException", (error) => {
-  logError("[Comnyang] uncaught exception:", error);
+  logError("[iMew] uncaught exception:", error);
 });
 
 process.on("unhandledRejection", (reason) => {
-  logError("[Comnyang] unhandled rejection:", reason);
+  logError("[iMew] unhandled rejection:", reason);
 });
 
 let uIOhook = null;
 try {
   ({ uIOhook } = require("uiohook-napi"));
 } catch (error) {
-  logWarn("[Comnyang] uiohook-napi is unavailable:", error && error.message ? error.message : error);
+  logWarn("[iMew] uiohook-napi is unavailable:", error && error.message ? error.message : error);
 }
 
 let petWin = null;
@@ -80,7 +80,7 @@ let cursorPollTimer = null;
 let keyHookStarted = false;
 let keyHookListenersAttached = false;
 let keyHookRetryTimer = null;
-const APP_ICON_PATH = path.join(__dirname, "assets", "comnyang-logo.png");
+const APP_ICON_PATH = path.join(__dirname, "assets", "imew-logo.png");
 const AGENT_STATE_PORT = 23456;
 const AGENT_ACTIVE_TTL_MS = 10 * 60 * 1000;
 let agentStateServer = null;
@@ -94,7 +94,7 @@ let updateInstallPending = false;
 let pendingManualUpdateCheck = false;
 
 const LEMON_LICENSE_API_BASE = "https://api.lemonsqueezy.com/v1/licenses";
-const LANDING_PAGE_URL = "https://comnyang.com";
+const LANDING_PAGE_URL = "https://ishatxt.github.io/iMew/";
 const SUPPORTED_LANGUAGES = ["en", "ko", "ja"];
 const SHARE_VIDEO_CROP_GUARD_X_PX = 48;
 const SHARE_VIDEO_CROP_GUARD_TOP_PX = 96;
@@ -115,14 +115,14 @@ const I18N = {
   en: {
     licenseMissingKey: "Please enter your license key.",
     licenseActivateFailed: "We could not activate this license key.",
-    licenseWindowTitle: "Comnyang License",
-    patternEditorTitle: "Comnyang Pattern Editor",
-    mappingEditorTitle: "Comnyang Cell Mapping Editor",
-    appMenuAbout: "About Comnyang",
+    licenseWindowTitle: "iMew License",
+    patternEditorTitle: "iMew Pattern Editor",
+    mappingEditorTitle: "iMew Cell Mapping Editor",
+    appMenuAbout: "About iMew",
     appMenuQuit: "Quit",
     checkForUpdates: "Check for Updates",
     editMenu: "Edit",
-    contextTitle: "Comnyang",
+    contextTitle: "iMew",
     size: "Size",
     smaller: "Smaller (-20)",
     larger: "Larger (+20)",
@@ -132,10 +132,10 @@ const I18N = {
     stretchNow: "Start break stretch now",
     jump: "Jump",
     jumpNow: "Jump now",
-    shareCat: "Show off my Comnyang",
+    shareCat: "Show off my iMew",
     setUserName: "Tell my name",
-    setCatName: "Set Comnyang name",
-    showCatName: "Show Comnyang name",
+    setCatName: "Set iMew name",
+    showCatName: "Show iMew name",
     fixedMessage: "Fixed message",
     reminders: "Reminders",
     remindersOpen: "Open reminders",
@@ -170,19 +170,19 @@ const I18N = {
     korean: "Korean",
     japanese: "Japanese",
     accessibilityPermissionTitle: "Accessibility permission needed",
-    accessibilityPermissionMessage: "Allow Comnyang to react to typing",
-    accessibilityPermissionDetail: "Turn on Comnyang in Accessibility, then restart Comnyang if typing reactions do not start.",
+    accessibilityPermissionMessage: "Allow iMew to react to typing",
+    accessibilityPermissionDetail: "Turn on iMew in Accessibility, then restart iMew if typing reactions do not start.",
     inputPermissionTitle: "Input Monitoring may be needed",
-    inputPermissionMessage: "Comnyang still cannot detect typing",
-    inputPermissionDetail: "Some macOS environments also require Input Monitoring. Add Comnyang in Input Monitoring, then restart Comnyang if typing reactions do not start.",
+    inputPermissionMessage: "iMew still cannot detect typing",
+    inputPermissionDetail: "Some macOS environments also require Input Monitoring. Add iMew in Input Monitoring, then restart iMew if typing reactions do not start.",
     openInputMonitoring: "Open Input Monitoring",
     openAccessibility: "Open Accessibility",
     shareVideoTitle: "Share video",
     shareVideoSaveTitle: "Save share video",
     shareRecordingFailed: "Could not make the share video.",
     globalInputPermissionTitle: "Input monitoring unavailable",
-    globalInputPermissionMessage: "Comnyang cannot detect keyboard or wheel input",
-    globalInputPermissionDetail: "Restart Comnyang and check whether Windows security software or system policy is blocking global input hooks.",
+    globalInputPermissionMessage: "iMew cannot detect keyboard or wheel input",
+    globalInputPermissionDetail: "Restart iMew and check whether Windows security software or system policy is blocking global input hooks.",
     reset: "Reset",
     clear: "Clear",
     delete: "Delete",
@@ -191,14 +191,14 @@ const I18N = {
   ko: {
     licenseMissingKey: "라이선스 키를 입력해 주세요.",
     licenseActivateFailed: "라이선스를 활성화할 수 없습니다.",
-    licenseWindowTitle: "Comnyang 라이선스",
+    licenseWindowTitle: "iMew 라이선스",
     patternEditorTitle: "콤냥이 패턴 편집기",
     mappingEditorTitle: "콤냥이 셀 매핑 편집기",
-    appMenuAbout: "Comnyang에 관하여",
+    appMenuAbout: "iMew에 관하여",
     appMenuQuit: "종료",
     checkForUpdates: "업데이트 확인",
     editMenu: "편집",
-    contextTitle: "Comnyang",
+    contextTitle: "iMew",
     size: "크기",
     smaller: "조금 작게 (-20)",
     larger: "조금 크게 (+20)",
@@ -247,18 +247,18 @@ const I18N = {
     japanese: "일본어",
     accessibilityPermissionTitle: "손쉬운 사용 권한이 필요해요",
     accessibilityPermissionMessage: "콤냥이가 타이핑에 반응하도록 허용해 주세요",
-    accessibilityPermissionDetail: "손쉬운 사용에서 Comnyang을 켜 주세요. 타이핑 반응이 바로 시작되지 않으면 콤냥이를 다시 실행해 주세요.",
+    accessibilityPermissionDetail: "손쉬운 사용에서 iMew을 켜 주세요. 타이핑 반응이 바로 시작되지 않으면 콤냥이를 다시 실행해 주세요.",
     inputPermissionTitle: "입력 모니터링이 필요할 수 있어요",
     inputPermissionMessage: "콤냥이가 아직 키보드 입력을 감지하지 못하고 있어요",
-    inputPermissionDetail: "일부 macOS 환경에서는 입력 모니터링도 필요해요. 입력 모니터링에 Comnyang을 추가한 뒤, 타이핑 반응이 시작되지 않으면 콤냥이를 다시 실행해 주세요.",
+    inputPermissionDetail: "일부 macOS 환경에서는 입력 모니터링도 필요해요. 입력 모니터링에 iMew을 추가한 뒤, 타이핑 반응이 시작되지 않으면 콤냥이를 다시 실행해 주세요.",
     openInputMonitoring: "입력 모니터링 열기",
     openAccessibility: "손쉬운 사용 열기",
     shareVideoTitle: "자랑 영상",
     shareVideoSaveTitle: "자랑 영상 저장",
     shareRecordingFailed: "자랑 영상을 만들 수 없어요.",
     globalInputPermissionTitle: "입력 감지를 사용할 수 없어요",
-    globalInputPermissionMessage: "Comnyang이 키보드 또는 휠 입력을 감지하지 못하고 있어요",
-    globalInputPermissionDetail: "Comnyang을 다시 실행해 보세요. 계속 실패하면 Windows 보안 프로그램이나 시스템 정책이 전역 입력 후킹을 막고 있는지 확인해 주세요.",
+    globalInputPermissionMessage: "iMew이 키보드 또는 휠 입력을 감지하지 못하고 있어요",
+    globalInputPermissionDetail: "iMew을 다시 실행해 보세요. 계속 실패하면 Windows 보안 프로그램이나 시스템 정책이 전역 입력 후킹을 막고 있는지 확인해 주세요.",
     reset: "초기화",
     clear: "지우기",
     delete: "삭제",
@@ -267,14 +267,14 @@ const I18N = {
   ja: {
     licenseMissingKey: "ライセンスキーを入力してください。",
     licenseActivateFailed: "このライセンスキーを有効化できませんでした。",
-    licenseWindowTitle: "Comnyang ライセンス",
-    patternEditorTitle: "Comnyang パターンエディター",
-    mappingEditorTitle: "Comnyang セルマッピングエディター",
-    appMenuAbout: "Comnyang について",
+    licenseWindowTitle: "iMew ライセンス",
+    patternEditorTitle: "iMew パターンエディター",
+    mappingEditorTitle: "iMew セルマッピングエディター",
+    appMenuAbout: "iMew について",
     appMenuQuit: "終了",
     checkForUpdates: "アップデートを確認",
     editMenu: "編集",
-    contextTitle: "Comnyang",
+    contextTitle: "iMew",
     size: "サイズ",
     smaller: "少し小さく (-20)",
     larger: "少し大きく (+20)",
@@ -284,10 +284,10 @@ const I18N = {
     stretchNow: "今すぐ休憩ストレッチ",
     jump: "ジャンプ",
     jumpNow: "今すぐジャンプ",
-    shareCat: "Comnyang を自慢する動画を撮る",
+    shareCat: "iMew を自慢する動画を撮る",
     setUserName: "自分の名前を教える",
-    setCatName: "Comnyang の名前を設定",
-    showCatName: "Comnyang の名前を表示",
+    setCatName: "iMew の名前を設定",
+    showCatName: "iMew の名前を表示",
     fixedMessage: "固定メッセージ",
     reminders: "通知",
     remindersOpen: "通知を開く",
@@ -322,19 +322,19 @@ const I18N = {
     korean: "韓国語",
     japanese: "日本語",
     accessibilityPermissionTitle: "アクセシビリティ権限が必要です",
-    accessibilityPermissionMessage: "Comnyang がタイピングに反応できるよう許可してください",
-    accessibilityPermissionDetail: "アクセシビリティで Comnyang をオンにしてください。タイピング反応が始まらない場合は Comnyang を再起動してください。",
+    accessibilityPermissionMessage: "iMew がタイピングに反応できるよう許可してください",
+    accessibilityPermissionDetail: "アクセシビリティで iMew をオンにしてください。タイピング反応が始まらない場合は iMew を再起動してください。",
     inputPermissionTitle: "入力監視が必要な場合があります",
-    inputPermissionMessage: "Comnyang がまだキーボード入力を検出できません",
-    inputPermissionDetail: "一部の macOS 環境では入力監視も必要です。入力監視に Comnyang を追加し、タイピング反応が始まらない場合は Comnyang を再起動してください。",
+    inputPermissionMessage: "iMew がまだキーボード入力を検出できません",
+    inputPermissionDetail: "一部の macOS 環境では入力監視も必要です。入力監視に iMew を追加し、タイピング反応が始まらない場合は iMew を再起動してください。",
     openInputMonitoring: "入力監視を開く",
     openAccessibility: "アクセシビリティを開く",
     shareVideoTitle: "自慢動画",
     shareVideoSaveTitle: "自慢動画を保存",
     shareRecordingFailed: "自慢動画を作成できませんでした。",
     globalInputPermissionTitle: "入力検出を使用できません",
-    globalInputPermissionMessage: "Comnyang がキーボードまたはホイール入力を検出できません",
-    globalInputPermissionDetail: "Comnyang を再起動してください。解決しない場合は、Windows のセキュリティソフトまたはシステムポリシーがグローバル入力フックをブロックしていないか確認してください。",
+    globalInputPermissionMessage: "iMew がキーボードまたはホイール入力を検出できません",
+    globalInputPermissionDetail: "iMew を再起動してください。解決しない場合は、Windows のセキュリティソフトまたはシステムポリシーがグローバル入力フックをブロックしていないか確認してください。",
     reset: "リセット",
     clear: "クリア",
     delete: "削除",
@@ -414,7 +414,7 @@ function isExplicitInvalidLicenseResponse(error) {
 function buildLicenseInstanceName() {
   const hostname = os.hostname() || "Computer";
   const platformName = IS_MAC ? "macOS" : (IS_WINDOWS ? "Windows" : process.platform);
-  return `Comnyang ${platformName} - ${hostname}`;
+  return `iMew ${platformName} - ${hostname}`;
 }
 
 async function postLemonLicense(endpoint, body, options = {}) {
@@ -548,7 +548,7 @@ function customPatternPresetsPath() {
 function customPatternPresetExportName(name) {
   const presetName = typeof name === "string" && name.trim() ? name.trim() : "custom";
   const safeName = presetName.replace(/[^a-z0-9가-힣_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "custom";
-  return `comnyang-pattern-${safeName}.json`;
+  return `imew-pattern-${safeName}.json`;
 }
 function sanitizePattern(data) {
   const pattern = data && typeof data === "object" ? data : {};
@@ -654,7 +654,7 @@ let stretchIntervalMin = DEFAULT_STRETCH_INTERVAL_MIN; // 0 = 끔
 let stretchTimer = null;
 let reminders = [];
 let reminderTimer = null;
-let catName = "Comnyang";
+let catName = "iMew";
 let userName = "";
 let showCatName = true;
 let fixedMessage = "";
@@ -1015,7 +1015,7 @@ function broadcastFixedMessageSettings() {
 }
 
 function setCatName(value) {
-  const next = String(value || "").trim().slice(0, 24) || "Comnyang";
+  const next = String(value || "").trim().slice(0, 24) || "iMew";
   catName = next;
   saveSettings();
   broadcastCatNameSettings();
@@ -1243,13 +1243,13 @@ function keepWindowOnTop(win) {
 function attachWindowDiagnostics(win, label) {
   if (!win || !win.webContents) return;
   win.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL) => {
-    logError(`[Comnyang] ${label} failed to load:`, { errorCode, errorDescription, validatedURL });
+    logError(`[iMew] ${label} failed to load:`, { errorCode, errorDescription, validatedURL });
   });
   win.webContents.on("render-process-gone", (_event, details) => {
-    logError(`[Comnyang] ${label} render process gone:`, details);
+    logError(`[iMew] ${label} render process gone:`, details);
   });
   win.on("unresponsive", () => {
-    logWarn(`[Comnyang] ${label} window became unresponsive`);
+    logWarn(`[iMew] ${label} window became unresponsive`);
   });
 }
 
@@ -1570,7 +1570,7 @@ ipcMain.handle("pattern-custom-presets-export", async (_evt, id) => {
   const preset = presets[0];
   writeJsonFile(result.filePath, {
     schemaVersion: 2,
-    app: "comnyang",
+    app: "imew",
     exportedAt: new Date().toISOString(),
     preset: {
       name: preset.name,
@@ -1657,7 +1657,7 @@ ipcMain.handle("mapping-load", () => {
   try {
     return loadCellMappings();
   } catch (error) {
-    console.warn("[Comnyang] failed to load cell mappings:", error && error.message ? error.message : error);
+    console.warn("[iMew] failed to load cell mappings:", error && error.message ? error.message : error);
     return null;
   }
 });
@@ -1734,7 +1734,7 @@ function shareControlsBoundsForCrop(display, crop) {
 
 function defaultShareVideoPath(extension) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  return path.join(app.getPath("downloads"), `comnyang-${stamp}.${extension}`);
+  return path.join(app.getPath("downloads"), `imew-${stamp}.${extension}`);
 }
 
 function hideShareCaptureOverlay() {
@@ -2131,7 +2131,7 @@ ipcMain.handle("share-video-save", async (_evt, payload) => {
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "comnyang-share-"));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "imew-share-"));
   const inputPath = path.join(tempDir, `source.${payload.extension === "mp4" ? "mp4" : "webm"}`);
   try {
     fs.writeFileSync(inputPath, Buffer.from(payload.bytes));
@@ -2266,17 +2266,17 @@ async function checkForUpdatesNow(options = {}) {
       sendUpdateState({ state: "checking" });
     }
     if (validateLicense) {
-      console.log("[Comnyang] validating license before update check");
+      console.log("[iMew] validating license before update check");
       const licenseState = await checkLicenseValidityNow({ allowOffline: allowOfflineLicense });
       if (!licenseState.ok) {
-        console.warn("[Comnyang] update check blocked by license validation:", licenseState.reason || "license-invalid");
+        console.warn("[iMew] update check blocked by license validation:", licenseState.reason || "license-invalid");
         if (manual) {
           pendingManualUpdateCheck = false;
           sendUpdateState({ state: "idle" });
         }
         return { ok: false, reason: licenseState.reason || "license-invalid" };
       }
-      console.log("[Comnyang] license validation passed before update check", licenseState.offline ? "(offline)" : "");
+      console.log("[iMew] license validation passed before update check", licenseState.offline ? "(offline)" : "");
     }
     await autoUpdater.checkForUpdates();
     return { ok: true };
@@ -2314,7 +2314,7 @@ function installDownloadedUpdate() {
     } catch (error) {
       updateInstallPending = false;
       autoUpdater.autoInstallOnAppQuit = false;
-      console.warn("[Comnyang] update install failed:", error && error.message ? error.message : error);
+      console.warn("[iMew] update install failed:", error && error.message ? error.message : error);
       sendUpdateState({ state: "available" });
     }
   }, 100);
@@ -2542,7 +2542,7 @@ ipcMain.on("show-context-menu", () => {
       enabled: app.isPackaged,
       click: () => {
         checkForUpdatesNow({ manual: true }).catch((error) => {
-          console.warn("[Comnyang] manual update check failed:", error && error.message ? error.message : error);
+          console.warn("[iMew] manual update check failed:", error && error.message ? error.message : error);
         });
       },
     },
@@ -2635,7 +2635,7 @@ function triggerJumpSequence() {
 function buildAppMenu() {
   const menu = Menu.buildFromTemplate([
     {
-      label: "Comnyang",
+      label: "iMew",
       submenu: [
         { label: t("appMenuAbout"), role: "about" },
         { type: "separator" },
@@ -2644,7 +2644,7 @@ function buildAppMenu() {
           enabled: app.isPackaged,
           click: () => {
             checkForUpdatesNow({ manual: true }).catch((error) => {
-              console.warn("[Comnyang] manual update check failed:", error && error.message ? error.message : error);
+              console.warn("[iMew] manual update check failed:", error && error.message ? error.message : error);
             });
           },
         },
@@ -2682,7 +2682,7 @@ function handleAgentStateEvent(event) {
     activeAgentSessions.set(sessionKey, { lastActiveAt: now });
   } else if (state === "complete") {
     if (!activeAgentSessions.has(sessionKey)) {
-      console.warn(`[Comnyang] ignored agent complete without active task: ${agentId} ${event.event || ""}`);
+      console.warn(`[iMew] ignored agent complete without active task: ${agentId} ${event.event || ""}`);
       return;
     }
     activeAgentSessions.delete(sessionKey);
@@ -2747,11 +2747,11 @@ function startAgentStateServer() {
     });
   });
   agentStateServer.on("error", (err) => {
-    console.warn("[Comnyang] agent state server unavailable:", err && err.message);
+    console.warn("[iMew] agent state server unavailable:", err && err.message);
     agentStateServer = null;
   });
   agentStateServer.listen(AGENT_STATE_PORT, "127.0.0.1", () => {
-    console.log(`[Comnyang] agent state server listening on 127.0.0.1:${AGENT_STATE_PORT}`);
+    console.log(`[iMew] agent state server listening on 127.0.0.1:${AGENT_STATE_PORT}`);
   });
 }
 
@@ -2760,17 +2760,17 @@ function installClaudeCodeHooks() {
     const { registerClaudeHooks } = require("./hooks/install");
     const hookDir = path.join(app.getPath("userData"), "hooks");
     fs.mkdirSync(hookDir, { recursive: true });
-    for (const file of ["comnyang-claude-hook.js", "server-config.js"]) {
+    for (const file of ["imew-claude-hook.js", "server-config.js"]) {
       fs.copyFileSync(path.join(__dirname, "hooks", file), path.join(hookDir, file));
     }
     const result = registerClaudeHooks({
-      hookScript: path.join(hookDir, "comnyang-claude-hook.js"),
+      hookScript: path.join(hookDir, "imew-claude-hook.js"),
     });
     if (result.added || result.updated) {
-      console.log(`[Comnyang] synced Claude Code hooks (added ${result.added}, updated ${result.updated})`);
+      console.log(`[iMew] synced Claude Code hooks (added ${result.added}, updated ${result.updated})`);
     }
   } catch (err) {
-    console.warn("[Comnyang] failed to sync Claude Code hooks:", err && err.message);
+    console.warn("[iMew] failed to sync Claude Code hooks:", err && err.message);
   }
 }
 
@@ -2779,17 +2779,17 @@ function installAntigravityHooks() {
     const { registerAntigravityHooks } = require("./hooks/install");
     const hookDir = path.join(app.getPath("userData"), "hooks");
     fs.mkdirSync(hookDir, { recursive: true });
-    for (const file of ["comnyang-antigravity-hook.js", "server-config.js"]) {
+    for (const file of ["imew-antigravity-hook.js", "server-config.js"]) {
       fs.copyFileSync(path.join(__dirname, "hooks", file), path.join(hookDir, file));
     }
     const result = registerAntigravityHooks({
-      hookScript: path.join(hookDir, "comnyang-antigravity-hook.js"),
+      hookScript: path.join(hookDir, "imew-antigravity-hook.js"),
     });
     if (result.added || result.updated) {
-      console.log(`[Comnyang] synced Antigravity hooks (added ${result.added}, updated ${result.updated})`);
+      console.log(`[iMew] synced Antigravity hooks (added ${result.added}, updated ${result.updated})`);
     }
   } catch (err) {
-    console.warn("[Comnyang] failed to sync Antigravity hooks:", err && err.message);
+    console.warn("[iMew] failed to sync Antigravity hooks:", err && err.message);
   }
 }
 
@@ -2798,17 +2798,17 @@ function installCursorHooks() {
     const { registerCursorHooks } = require("./hooks/install");
     const hookDir = path.join(app.getPath("userData"), "hooks");
     fs.mkdirSync(hookDir, { recursive: true });
-    for (const file of ["comnyang-cursor-hook.js", "server-config.js"]) {
+    for (const file of ["imew-cursor-hook.js", "server-config.js"]) {
       fs.copyFileSync(path.join(__dirname, "hooks", file), path.join(hookDir, file));
     }
     const result = registerCursorHooks({
-      hookScript: path.join(hookDir, "comnyang-cursor-hook.js"),
+      hookScript: path.join(hookDir, "imew-cursor-hook.js"),
     });
     if (result.added || result.updated) {
-      console.log(`[Comnyang] synced Cursor hooks (added ${result.added}, updated ${result.updated})`);
+      console.log(`[iMew] synced Cursor hooks (added ${result.added}, updated ${result.updated})`);
     }
   } catch (err) {
-    console.warn("[Comnyang] failed to sync Cursor hooks:", err && err.message);
+    console.warn("[iMew] failed to sync Cursor hooks:", err && err.message);
   }
 }
 
@@ -2819,7 +2819,7 @@ function startCodexMonitor() {
     codexMonitor = new CodexLogMonitor(handleAgentStateEvent);
     codexMonitor.start();
   } catch (err) {
-    console.warn("[Comnyang] Codex log monitor unavailable:", err && err.message);
+    console.warn("[iMew] Codex log monitor unavailable:", err && err.message);
   }
 }
 
@@ -2830,7 +2830,7 @@ function startKiroMonitor() {
     kiroMonitor = new KiroLogMonitor(handleAgentStateEvent);
     kiroMonitor.start();
   } catch (err) {
-    console.warn("[Comnyang] Kiro log monitor unavailable:", err && err.message);
+    console.warn("[iMew] Kiro log monitor unavailable:", err && err.message);
   }
 }
 
@@ -2841,7 +2841,7 @@ function startCursorAgentMonitor() {
     cursorAgentMonitor = new CursorLogMonitor(handleAgentStateEvent);
     cursorAgentMonitor.start();
   } catch (err) {
-    console.warn("[Comnyang] Cursor log monitor unavailable:", err && err.message);
+    console.warn("[iMew] Cursor log monitor unavailable:", err && err.message);
   }
 }
 
@@ -2885,7 +2885,7 @@ function registerGlobalShortcuts() {
   ];
   for (const [accelerator, handler] of shortcuts) {
     if (!globalShortcut.register(accelerator, handler)) {
-      console.warn(`[Comnyang] failed to register shortcut: ${accelerator}`);
+      console.warn(`[iMew] failed to register shortcut: ${accelerator}`);
     }
   }
 }
@@ -2900,7 +2900,7 @@ function requestAccessibilityPermission() {
   try {
     return systemPreferences.isTrustedAccessibilityClient(true);
   } catch (err) {
-    console.warn("[Comnyang] accessibility permission check failed:", err && err.message);
+    console.warn("[iMew] accessibility permission check failed:", err && err.message);
     return false;
   }
 }
@@ -2965,7 +2965,7 @@ function showGlobalInputPermissionGuideOnce() {
 function startKeyHook() {
   if (keyHookStarted) return;
   if (!uIOhook) {
-    console.warn("[Comnyang] global input hook unavailable: uiohook-napi is not loaded");
+    console.warn("[iMew] global input hook unavailable: uiohook-napi is not loaded");
     showGlobalInputPermissionGuideOnce();
     return;
   }
@@ -2991,10 +2991,10 @@ function startKeyHook() {
       clearInterval(keyHookRetryTimer);
       keyHookRetryTimer = null;
     }
-    console.log("[Comnyang] global input hook started");
+    console.log("[iMew] global input hook started");
   } catch (err) {
     // Global input hooks may fail when OS permissions or security policy blocks native hooks.
-    console.warn("[Comnyang] global key hook unavailable:", err && err.message);
+    console.warn("[iMew] global key hook unavailable:", err && err.message);
     if (IS_MAC) {
       if (requestAccessibilityPermission()) showInputPermissionGuideOnce();
       else showAccessibilityPermissionGuideOnce();
@@ -3040,7 +3040,7 @@ function setupAutoUpdater() {
   autoUpdater.autoInstallOnAppQuit = false;
 
   autoUpdater.on("checking-for-update", () => {
-    console.log("[Comnyang] checking for updates");
+    console.log("[iMew] checking for updates");
   });
   autoUpdater.on("update-available", (info) => {
     sendAvailableUpdateState("available", info);
@@ -3063,7 +3063,7 @@ function setupAutoUpdater() {
     installDownloadedUpdate();
   });
   autoUpdater.on("error", (error) => {
-    console.warn("[Comnyang] update error:", error && error.message ? error.message : error);
+    console.warn("[iMew] update error:", error && error.message ? error.message : error);
     sendUpdateState({ state: "idle" });
     pendingManualUpdateCheck = false;
   });
@@ -3090,7 +3090,7 @@ function scheduleRegularChecks() {
 
 app.whenReady().then(async () => {
   try {
-    logInfo("[Comnyang] starting", {
+    logInfo("[iMew] starting", {
       version: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
@@ -3100,11 +3100,11 @@ app.whenReady().then(async () => {
       smokeTest: IS_SMOKE_TEST,
     });
     if (IS_SMOKE_TEST) {
-      logInfo("[Comnyang] smoke test passed");
+      logInfo("[iMew] smoke test passed");
       app.quit();
       return;
     }
-    app.setName("Comnyang");
+    app.setName("iMew");
     if (app.dock && fs.existsSync(APP_ICON_PATH)) {
       app.dock.setIcon(nativeImage.createFromPath(APP_ICON_PATH));
     }
@@ -3128,9 +3128,9 @@ app.whenReady().then(async () => {
 
     scheduleRegularChecks();
   } catch (error) {
-    logError("[Comnyang] startup failed:", error);
+    logError("[iMew] startup failed:", error);
     try {
-      dialog.showErrorBox("Comnyang failed to start", error && error.message ? error.message : String(error || "Unknown error"));
+      dialog.showErrorBox("iMew failed to start", error && error.message ? error.message : String(error || "Unknown error"));
     } catch {}
   }
 });

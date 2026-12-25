@@ -37,9 +37,9 @@ pub const CURSOR_HOOK_EVENTS: &[&str] = &[
     "beforeMCPExecution",
 ];
 
-const CLAUDE_LEGACY_MARKER: &str = "comnyang-claude-hook.js";
-const ANTIGRAVITY_LEGACY_MARKER: &str = "comnyang-antigravity-hook.js";
-const CURSOR_LEGACY_MARKER: &str = "comnyang-cursor-hook.js";
+const CLAUDE_LEGACY_MARKER: &str = "imew-claude-hook.js";
+const ANTIGRAVITY_LEGACY_MARKER: &str = "imew-antigravity-hook.js";
+const CURSOR_LEGACY_MARKER: &str = "imew-cursor-hook.js";
 
 #[derive(Debug, Default)]
 pub struct InstallReport {
@@ -146,7 +146,7 @@ pub fn check_hooks_status() -> HooksCheckReport {
     if let Ok(settings) =
         read_json_or_empty(&home_dir().join(".gemini").join("config").join("hooks.json"))
     {
-        if let Some(hooks) = settings.get("comnyang").and_then(|v| v.as_object()) {
+        if let Some(hooks) = settings.get("imew").and_then(|v| v.as_object()) {
             for ev in ANTIGRAVITY_HOOK_EVENTS {
                 if event_has_marker(hooks.get(*ev), &[ANTIGRAVITY_LEGACY_MARKER, "hook antigravity"])
                 {
@@ -305,13 +305,13 @@ pub fn register_antigravity_hooks(exe: &str) -> std::io::Result<(usize, usize)> 
     let path = home_dir().join(".gemini").join("config").join("hooks.json");
     let mut settings = read_json_or_empty(&path)?;
     if !settings
-        .get("comnyang")
+        .get("imew")
         .map(|v| v.is_object())
         .unwrap_or(false)
     {
-        settings["comnyang"] = json!({});
+        settings["imew"] = json!({});
     }
-    let Some(hook_cfg) = settings.get_mut("comnyang").and_then(|v| v.as_object_mut()) else {
+    let Some(hook_cfg) = settings.get_mut("imew").and_then(|v| v.as_object_mut()) else {
         return Ok((0, 0));
     };
     if hook_cfg.get("enabled").is_none() {

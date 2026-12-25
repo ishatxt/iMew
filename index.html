@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Comnyang</title>
+  <title>iMew</title>
   <meta name="description" content="Interactive pixel cat desktop companion with cursor tracking, typing and scroll reactions, reminders, Pomodoro timer, and a live pattern editor.">
-  <meta property="og:title" content="Comnyang">
+  <meta property="og:title" content="iMew">
   <meta property="og:description" content="Interactive pixel cat desktop companion with cursor tracking, typing and scroll reactions, reminders, Pomodoro timer, and a live pattern editor.">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/host.css">
 </head>
 <body>
-  <header class="host-toolbar" role="toolbar" aria-label="Comnyang controls">
+  <header class="host-toolbar" role="toolbar" aria-label="iMew controls">
     <div class="host-brand">
-      <img src="/assets/comnyang-logo.png" alt="Comnyang" width="22" height="22">
-      <span>Comnyang</span>
+      <img src="/assets/imew-logo.png" alt="iMew" width="22" height="22">
+      <span>iMew</span>
     </div>
     <nav class="host-actions">
       <button id="btn-toggle-editor" type="button">Pattern Editor</button>
@@ -27,26 +27,26 @@
   </header>
 
   <main id="desktop-stage" class="desktop-stage">
-    <div id="pet-window" class="pet-window" aria-label="Comnyang companion">
+    <div id="pet-window" class="pet-window" aria-label="iMew companion">
       <iframe
         id="pet-frame"
-        name="comnyang-pet-frame"
+        name="imew-pet-frame"
         src="/renderer/index.html"
-        title="Comnyang"
+        title="iMew"
         allow="autoplay"
       ></iframe>
     </div>
 
-    <section id="editor-drawer" class="editor-drawer" hidden aria-label="Comnyang Pattern Editor">
+    <section id="editor-drawer" class="editor-drawer" hidden aria-label="iMew Pattern Editor">
       <div class="editor-drawer-header">
         <strong>Pattern Editor</strong>
         <button id="btn-close-editor" type="button" aria-label="Close pattern editor">×</button>
       </div>
       <iframe
         id="editor-frame"
-        name="comnyang-editor-frame"
+        name="imew-editor-frame"
         src="/editor/index.html"
-        title="Comnyang Pattern Editor"
+        title="iMew Pattern Editor"
       ></iframe>
     </section>
 

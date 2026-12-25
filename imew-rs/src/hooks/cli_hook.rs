@@ -1,7 +1,7 @@
 //! Ultra-fast (<5ms) native CLI hook handlers replacing:
-//! - `hooks/comnyang-claude-hook.js`
-//! - `hooks/comnyang-cursor-hook.js`
-//! - `hooks/comnyang-antigravity-hook.js`
+//! - `hooks/imew-claude-hook.js`
+//! - `hooks/imew-cursor-hook.js`
+//! - `hooks/imew-antigravity-hook.js`
 
 use std::io::{self, Read, Write};
 use std::time::Duration;
@@ -93,12 +93,12 @@ pub fn handle_hook_cli(agent: &str, event_arg: Option<&str>) -> i32 {
             let response = match event {
                 "beforeShellExecution" => json!({
                     "permission": "ask",
-                    "user_message": "Comnyang noticed a Cursor shell command needs your approval.",
+                    "user_message": "iMew noticed a Cursor shell command needs your approval.",
                     "agent_message": "Wait for the user to approve or deny this shell command.",
                 }),
                 "beforeMCPExecution" => json!({
                     "permission": "ask",
-                    "user_message": "Comnyang noticed a Cursor MCP tool needs your approval.",
+                    "user_message": "iMew noticed a Cursor MCP tool needs your approval.",
                     "agent_message": "Wait for the user to approve or deny this MCP tool call.",
                 }),
                 _ => json!({}),
@@ -149,7 +149,7 @@ pub fn handle_hook_cli(agent: &str, event_arg: Option<&str>) -> i32 {
             let response = match event {
                 "PreToolUse" => json!({
                     "decision": "ask",
-                    "reason": "Comnyang does not approve Antigravity tool calls automatically."
+                    "reason": "iMew does not approve Antigravity tool calls automatically."
                 }),
                 "Stop" => json!({ "decision": "allow" }),
                 "PostInvocation" => json!({ "injectSteps": [], "terminationBehavior": "" }),

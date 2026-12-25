@@ -1,7 +1,7 @@
 fn main() {
     // Re-run only if embedded icon assets change (self-contained inside imew-rs/)
-    println!("cargo:rerun-if-changed=assets/comnyang-logo.ico");
-    println!("cargo:rerun-if-changed=assets/comnyang-logo.png");
+    println!("cargo:rerun-if-changed=assets/imew-logo.ico");
+    println!("cargo:rerun-if-changed=assets/imew-logo.png");
 
     #[cfg(target_os = "windows")]
     {

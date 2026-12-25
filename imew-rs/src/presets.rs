@@ -1,4 +1,4 @@
-//! Serde models and persistence for Comnyang / iMew cat patterns and presets.
+//! Serde models and persistence for iMew cat patterns and presets.
 //! Preserves 100% JSON compatibility with `presets/patterns/*.json`, `pattern.json`,
 //! and `custom-presets.json` from the Electron app.
 

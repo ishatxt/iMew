@@ -2,8 +2,8 @@
 
 (function () {
   const STORAGE_KEYS = {
-    settings: "comnyang_settings_v1",
-    pomodoro: "comnyang_pomodoro_state_v1",
+    settings: "imew_settings_v1",
+    pomodoro: "imew_pomodoro_state_v1",
   };
 
   const PET_SIZE_OPTIONS = [60, 80, 100, 120, 160, 200, 240];
@@ -54,7 +54,7 @@
       stretchIntervalMin: 30,
       reminders: [],
       language: "en",
-      catName: "Comnyang",
+      catName: "iMew",
       userName: "",
       showCatName: true,
       fixedMessage: "",
@@ -75,7 +75,7 @@
   }
 
   function emitToFrames(channel, payload) {
-    const msg = { source: "comnyang-ipc", channel, payload };
+    const msg = { source: "imew-ipc", channel, payload };
     for (const frame of [petFrame, editorFrame]) {
       if (frame && frame.contentWindow) {
         try {
@@ -345,8 +345,8 @@
 
     addSep();
     addItem("Tell my name", () => emitToFrames("user-name-edit", s.userName || ""));
-    addItem("Set Comnyang name", () => emitToFrames("cat-name-edit", s.catName || "Comnyang"));
-    addItem(s.showCatName !== false ? "Hide Comnyang name" : "Show Comnyang name", () => {
+    addItem("Set iMew name", () => emitToFrames("cat-name-edit", s.catName || "iMew"));
+    addItem(s.showCatName !== false ? "Hide iMew name" : "Show iMew name", () => {
       const next = updateSettings({ showCatName: s.showCatName === false });
       emitToFrames("cat-name-changed", { name: next.catName, visible: next.showCatName !== false });
     });
@@ -436,12 +436,12 @@
   // Handle messages forwarded from pet/editor iframes via web-bridge.js
   window.addEventListener("message", (event) => {
     const data = event && event.data;
-    if (!data || data.source !== "comnyang-host") return;
+    if (!data || data.source !== "imew-host") return;
     const { type, payload } = data;
 
     switch (type) {
       case "iframe-mousemove": {
-        const sourceFrame = payload && payload.frameName === "comnyang-editor-frame" ? editorFrame : petFrame;
+        const sourceFrame = payload && payload.frameName === "imew-editor-frame" ? editorFrame : petFrame;
         if (!sourceFrame) break;
         const rect = sourceFrame.getBoundingClientRect();
         forwardCursor(rect.left + (payload.clientX || 0), rect.top + (payload.clientY || 0));
@@ -497,7 +497,7 @@
     const s = getSettings();
     emitToFrames("language-changed", s.language || "en");
     emitToFrames("task-complete-sound-volume", s.taskCompleteSoundVolume ?? 0.25);
-    emitToFrames("cat-name-changed", { name: s.catName || "Comnyang", visible: s.showCatName !== false });
+    emitToFrames("cat-name-changed", { name: s.catName || "iMew", visible: s.showCatName !== false });
     syncPomodoro();
   });
 })();

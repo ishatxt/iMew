@@ -2,8 +2,10 @@
 name = "imew"
 version = "0.1.38"
 edition = "2021"
-authors = ["Comnyang"]
-description = "Comnyang / iMew - Ultra-fast native Rust pixel cat desktop companion"
+authors = ["ishatxt <https://github.com/ishatxt>"]
+description = "Ultra-fast native Rust desktop cat companion for AI coding agents"
+repository = "https://github.com/ishatxt/iMew"
+homepage = "https://ishatxt.github.io/iMew/"
 build = "build.rs"
 
 [[bin]]

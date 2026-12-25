@@ -1,8 +1,11 @@
 {
-  "name": "comnyang",
-  "productName": "Comnyang",
+  "name": "imew",
+  "productName": "iMew",
   "version": "0.1.38",
-  "description": "Comnyang - Interactive pixel cat web companion",
+  "description": "iMew - Interactive pixel cat web companion",
+  "author": "ishatxt <https://github.com/ishatxt>",
+  "repository": "https://github.com/ishatxt/iMew",
+  "homepage": "https://ishatxt.github.io/iMew/",
   "type": "commonjs",
   "main": "server.js",
   "scripts": {

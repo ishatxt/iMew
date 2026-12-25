@@ -1,7 +1,7 @@
-//! Self-contained compile-time embedded assets for Comnyang / iMew.
+//! Self-contained compile-time embedded assets for iMew.
 //! Zero runtime disk reads and zero dependency on root JS/Node files.
 
-pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/comnyang-logo.png");
+pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/imew-logo.png");
 
 pub const SOUND_MEOW: &[u8] = include_bytes!("../assets/sound/meow.m4a");
 pub const SOUND_MEOW_ALERT: &[u8] = include_bytes!("../assets/sound/meow-alert.m4a");

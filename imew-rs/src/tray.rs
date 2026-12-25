@@ -59,11 +59,11 @@ mod linux_ksni {
 
     impl Tray for ImewTray {
         fn id(&self) -> String {
-            "imew-comnyang".into()
+            "io.github.ishatxt.imew".into()
         }
 
         fn title(&self) -> String {
-            "Comnyang".into()
+            "iMew".into()
         }
 
         fn icon_pixmap(&self) -> Vec<Icon> {
@@ -81,9 +81,9 @@ mod linux_ksni {
             vec![
                 StandardItem {
                     label: if visible {
-                        "Hide Comnyang".into()
+                        "Hide iMew".into()
                     } else {
-                        "Show Comnyang".into()
+                        "Show iMew".into()
                     },
                     activate: Box::new(|this: &mut Self| {
                         this.send(AppEvent::ToggleCatVisibility);

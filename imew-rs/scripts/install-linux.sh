@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installer for Comnyang / iMew (native Rust) on Linux Mint 27 / 22.x (Cinnamon),
+# Installer for iMew (native Rust, by ishatxt) on Linux Mint 27 / 22.x (Cinnamon),
 # Ubuntu, and Debian-based distributions.
 #
 # Usage:
@@ -55,7 +55,7 @@ if [[ "${SYSTEM_INSTALL}" == true ]]; then
   ICON_DIR="/usr/share/icons/hicolor/256x256/apps"
   echo "[3/4] Installing binary to ${INSTALL_DIR}/imew (sudo)..."
   sudo install -Dm755 "${BIN_SRC}" "${INSTALL_DIR}/imew"
-  sudo install -Dm644 "${PROJECT_DIR}/assets/comnyang-logo.png" "${ICON_DIR}/imew.png"
+  sudo install -Dm644 "${PROJECT_DIR}/assets/imew-logo.png" "${ICON_DIR}/imew.png"
   BIN_DEST="${INSTALL_DIR}/imew"
 else
   INSTALL_DIR="${HOME}/.local/bin"
@@ -63,7 +63,7 @@ else
   ICON_DIR="${HOME}/.local/share/icons/hicolor/256x256/apps"
   echo "[3/4] Installing binary to ${INSTALL_DIR}/imew..."
   install -Dm755 "${BIN_SRC}" "${INSTALL_DIR}/imew"
-  install -Dm644 "${PROJECT_DIR}/assets/comnyang-logo.png" "${ICON_DIR}/imew.png"
+  install -Dm644 "${PROJECT_DIR}/assets/imew-logo.png" "${ICON_DIR}/imew.png"
   BIN_DEST="${INSTALL_DIR}/imew"
 fi
 
@@ -71,13 +71,13 @@ echo "[4/4] Creating desktop launcher entry..."
 mkdir -p "${DESKTOP_DIR}"
 DESKTOP_CONTENT="[Desktop Entry]
 Type=Application
-Name=Comnyang (iMew)
-Comment=Native Rust pixel cat desktop companion
+Name=iMew
+Comment=Native Rust pixel cat desktop companion by ishatxt
 Exec=${BIN_DEST}
 Icon=imew
 Terminal=false
 Categories=Utility;Amusement;
-StartupWMClass=Comnyang
+StartupWMClass=iMew
 Actions=XWayland;InstallHooks;
 
 [Desktop Action XWayland]
@@ -108,7 +108,7 @@ echo "  2. Verify installed hooks:"
 echo "       ${BIN_DEST} check-hooks"
 echo "  3. Optional video/GIF clip recording support:"
 echo "       sudo apt-get install -y ffmpeg"
-echo "  4. Run Comnyang:"
+echo "  4. Run iMew:"
 echo "       ${BIN_DEST}"
 echo "     (On Wayland, for full desktop positioning, click-through, and global hooks:)"
 echo "       WINIT_UNIX_BACKEND=x11 ${BIN_DEST}"

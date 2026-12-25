@@ -41,7 +41,7 @@ fn default_output_path(gif: bool) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."));
     let stamp = Local::now().format("%Y%m%d-%H%M%S");
     let ext = if gif { "gif" } else { "mp4" };
-    dir.join(format!("comnyang-{stamp}.{ext}"))
+    dir.join(format!("imew-{stamp}.{ext}"))
 }
 
 /// Spawns a non-blocking background `ffmpeg` recording of the cat window region.

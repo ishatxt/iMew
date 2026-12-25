@@ -85,9 +85,9 @@ impl LicenseWindowUi {
                     state.license = Some(info);
                     self.status_ok = true;
                     self.status_message = match state.settings.language {
-                        Language::Ko => "인증되었습니다. Comnyang을 시작합니다.".into(),
-                        Language::Ja => "有効化しました。Comnyang を起動します。".into(),
-                        Language::En => "Activated. Starting Comnyang.".into(),
+                        Language::Ko => "인증되었습니다. iMew를 시작합니다.".into(),
+                        Language::Ja => "有効化しました。iMew を起動します。".into(),
+                        Language::En => "Activated. Starting iMew.".into(),
                     };
                 }
                 ActivationResult::Err(err) => {
@@ -141,7 +141,12 @@ impl LicenseWindowUi {
                 });
 
                 ui.add_space(16.0);
-                ui.label(RichText::new("Comnyang").size(28.0).strong().color(INK));
+                ui.label(RichText::new("iMew").size(28.0).strong().color(INK));
+                ui.label(
+                    RichText::new("by ishatxt · github.com/ishatxt/iMew")
+                        .size(11.5)
+                        .color(MUTED),
+                );
                 ui.add_space(6.0);
                 let intro = match state.settings.language {
                     Language::Ko => "Lemon Squeezy에서 받은 라이선스 키를 입력해 주세요.",
@@ -217,9 +222,9 @@ impl LicenseWindowUi {
 
                 ui.add_space(10.0);
                 let adopt_label = match state.settings.language {
-                    Language::Ko => "콤냥이 입양하고 시작하기",
-                    Language::Ja => "Comnyang を迎えて始める",
-                    Language::En => "Adopt Comnyang to start",
+                    Language::Ko => "iMew 입양하고 시작하기",
+                    Language::Ja => "iMew を迎えて始める",
+                    Language::En => "Adopt iMew to start",
                 };
                 let adopt_btn = egui::Button::new(
                     RichText::new(adopt_label)
@@ -266,7 +271,7 @@ fn instance_name() -> String {
     } else {
         std::env::consts::OS
     };
-    format!("Comnyang {platform} - {host}")
+    format!("iMew {platform} - {host}")
 }
 
 fn activate_license_remote(license_key: &str) -> ActivationResult {

@@ -762,7 +762,7 @@ impl CatWindowUi {
         event_tx: &crossbeam_channel::Sender<AppEvent>,
         input_hook_active: bool,
     ) {
-        ui.label(format!("Comnyang v{}", crate::state::APP_VERSION));
+        ui.label(format!("iMew v{} · by ishatxt", crate::state::APP_VERSION));
         ui.separator();
 
         if ui.button("Fixed message").clicked() {
@@ -873,13 +873,13 @@ impl CatWindowUi {
             state.editing_user_name = true;
             ui.close_menu();
         }
-        if ui.button("Set Comnyang name").clicked() {
+        if ui.button("Set iMew name").clicked() {
             state.cat_name_draft = state.settings.cat_name.clone();
             state.editing_cat_name = true;
             ui.close_menu();
         }
         if ui
-            .checkbox(&mut state.settings.show_cat_name, "Show Comnyang name")
+            .checkbox(&mut state.settings.show_cat_name, "Show iMew name")
             .changed()
         {
             state.save_settings();
@@ -984,7 +984,7 @@ impl CatWindowUi {
             let _ = event_tx.send(AppEvent::OpenLicense);
             ui.close_menu();
         }
-        if ui.button("Hide Comnyang").clicked() {
+        if ui.button("Hide iMew").clicked() {
             let _ = event_tx.send(AppEvent::ToggleCatVisibility);
             ui.close_menu();
         }
@@ -1001,7 +1001,7 @@ impl CatWindowUi {
         audio: &AudioEngine,
     ) {
         if state.editing_cat_name {
-            egui::Window::new("Set Comnyang name")
+            egui::Window::new("Set iMew name")
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
@@ -1010,7 +1010,7 @@ impl CatWindowUi {
                         if ui.button("Save").clicked() {
                             let name = state.cat_name_draft.trim();
                             state.settings.cat_name = if name.is_empty() {
-                                "Comnyang".to_string()
+                                "iMew".to_string()
                             } else {
                                 name.chars().take(24).collect()
                             };
@@ -1029,7 +1029,7 @@ impl CatWindowUi {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
-                    ui.label("Comnyang will call you for reminders and breaks.");
+                    ui.label("iMew will call you for reminders and breaks.");
                     ui.text_edit_singleline(&mut state.user_name_draft);
                     ui.horizontal(|ui| {
                         if ui.button("Save").clicked() {
@@ -1112,7 +1112,7 @@ impl CatWindowUi {
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.new_rem_msg)
-                                .hint_text("What should Comnyang remind you?")
+                                .hint_text("What should iMew remind you?")
                                 .desired_width(196.0),
                         );
                         if ui.button("Add").clicked() {
@@ -1140,7 +1140,7 @@ impl CatWindowUi {
                     ui.separator();
                     let list = state.settings.reminders.clone();
                     if list.is_empty() {
-                        ui.label("Add a reminder and Comnyang will tell you on time.");
+                        ui.label("Add a reminder and iMew will tell you on time.");
                     } else {
                         for r in list {
                             ui.horizontal(|ui| {

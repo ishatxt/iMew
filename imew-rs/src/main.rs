@@ -1,4 +1,4 @@
-//! Comnyang / iMew CLI dispatcher.
+//! iMew CLI dispatcher (by ishatxt — https://github.com/ishatxt/iMew).
 //! - `imew hook <claude|cursor|antigravity> [event]` -> ultra-fast (<5ms) headless hook forwarder
 //! - `imew install-hooks` -> patches Claude Code, Cursor, and Antigravity hook configs
 //! - `imew check-hooks` -> verifies which agent hooks are installed
@@ -69,7 +69,7 @@ fn main() {
     let init_h = (init_pet + 240.0).max(360.0);
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Comnyang")
+        .with_title("iMew")
         .with_inner_size([init_w, init_h])
         .with_decorations(false)
         .with_transparent(true)
@@ -97,7 +97,7 @@ fn main() {
     };
 
     if let Err(err) = eframe::run_native(
-        "Comnyang",
+        "iMew",
         options,
         Box::new(|cc| Ok(Box::new(app::ImewApp::new(cc)))),
     ) {

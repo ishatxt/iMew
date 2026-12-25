@@ -90,9 +90,9 @@ app.get("/host.css", (_req, res) => {
 });
 
 app.get("/favicon.ico", (_req, res) => {
-  res.sendFile(path.join(__dirname, "assets", "comnyang-logo.ico"));
+  res.sendFile(path.join(__dirname, "assets", "imew-logo.ico"));
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`[Comnyang] Web server running at http://${HOST}:${PORT}`);
+  console.log(`[iMew] Web server running at http://${HOST}:${PORT}`);
 });
