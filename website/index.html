@@ -33,7 +33,7 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Native Rust · Linux, Windows &amp; macOS · v0.1.38</p>
+          <p class="eyebrow">Native Rust · Linux &amp; Windows · macOS Coming Soon · v0.1.38</p>
           <h1>A tiny desktop cat that codes beside your AI agents.</h1>
           <p class="hero-lead">
             iMew sits quietly on your screen and reacts live to Claude Code, Cursor, Antigravity, Codex, and Kiro. Built in pure Rust with zero Electron overhead, instant launch, and embedded sounds and patterns.
@@ -53,7 +53,7 @@
             </div>
             <div>
               <dt>Platforms</dt>
-              <dd>AppImage · Zip · DMG</dd>
+              <dd>AppImage · Zip · macOS Coming Soon</dd>
             </div>
           </dl>
         </div>
@@ -228,7 +228,7 @@ imew check-hooks</code></pre>
       <div class="container">
         <div class="section-head">
           <p class="section-kicker">04. Download &amp; Build</p>
-          <h2>Ready for Linux, Windows, and macOS.</h2>
+          <h2>Ready for Linux and Windows. macOS coming soon.</h2>
           <p class="section-desc">
             Grab a prebuilt binary from GitHub Releases (published automatically with <code>SHA256SUMS.txt</code> on every <code>v*</code> tag), or compile from source with Cargo.
           </p>
@@ -238,7 +238,7 @@ imew check-hooks</code></pre>
           <div class="os-tabs" role="tablist" aria-label="Operating system">
             <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="linux">Linux</button>
             <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="windows">Windows</button>
-            <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">macOS</button>
+            <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">macOS (Coming Soon)</button>
           </div>
 
           <div class="os-panel is-active" data-panel="linux" role="tabpanel">
@@ -287,14 +287,10 @@ cargo build --release</code></pre>
 
           <div class="os-panel" data-panel="macos" role="tabpanel" hidden>
             <div class="download-row">
-              <a class="dl-card" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">
-                <strong>Apple Silicon (arm64)</strong>
-                <span>iMew-macos-arm64.dmg</span>
-              </a>
-              <a class="dl-card" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">
-                <strong>Intel (x86_64)</strong>
-                <span>iMew-macos-x86_64.dmg</span>
-              </a>
+              <div class="dl-card">
+                <strong>macOS (arm64 &amp; x86_64)</strong>
+                <span>Coming Soon</span>
+              </div>
             </div>
             <div class="terminal-card">
               <div class="terminal-header">
@@ -304,7 +300,7 @@ cargo build --release</code></pre>
               <pre class="code-block"><code>git clone https://github.com/ishatxt/iMew.git
 cd iMew
 cargo build --release</code></pre>
-              <p class="terminal-note">Open the DMG and drag <code>iMew.app</code> into <code>/Applications</code>.</p>
+              <p class="terminal-note">macOS builds are coming soon. In the meantime, build from source with Cargo.</p>
             </div>
           </div>
         </div>

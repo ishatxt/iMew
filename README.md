@@ -25,9 +25,7 @@ Prebuilt binaries are published automatically to [GitHub Releases](https://githu
   Extract the zip and run `imew.exe`.
 
 ### macOS (`arm64` & `x86_64`)
-- **Apple Silicon (M1/M2/M3/M4):** `iMew-macos-arm64.dmg` ([latest release](https://github.com/ishatxt/iMew/releases/latest))
-- **Intel:** `iMew-macos-x86_64.dmg` ([latest release](https://github.com/ishatxt/iMew/releases/latest))  
-  Open the DMG and drag `iMew.app` into `/Applications`.
+- **Coming Soon:** macOS builds are temporarily unavailable while the release pipeline is stabilized.
 
 ## Build from Source
 
