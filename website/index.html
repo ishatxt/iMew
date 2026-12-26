@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iMew — Native Rust Desktop Cat for AI Coding Agents</title>
+  <meta name="description" content="Ultra-fast, native Rust desktop cat companion that reacts live to Claude Code, Cursor, Antigravity, Codex, and Kiro. Built by ishatxt." />
+  <meta name="author" content="ishatxt" />
+  <meta property="og:title" content="iMew — Native Rust Desktop Cat for AI Coding Agents" />
+  <meta property="og:description" content="Zero Electron. Tiny footprint. Reacts live to your AI coding agents with typing paws, cursor tracking, petting, Pomodoro timers, and a built-in pattern editor." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://ishatxt.github.io/iMew/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="iMew Home">iMew</a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#presets">Presets</a>
+        <a href="#features">Features</a>
+        <a href="#agents">Agents</a>
+        <a href="#install">Install</a>
+      </nav>
+      <a class="btn btn-primary header-cta" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Native Rust · Linux &amp; Windows · macOS Coming Soon · v0.1.38</p>
+          <h1>A tiny desktop cat that codes beside your AI agents.</h1>
+          <p class="hero-lead">
+            iMew sits quietly on your screen and reacts live to Claude Code, Cursor, Antigravity, Codex, and Kiro. Built in pure Rust with zero Electron overhead, instant launch, and embedded sounds and patterns.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">Get iMew</a>
+            <a class="btn btn-ghost" href="https://github.com/ishatxt/iMew" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+          <dl class="hero-meta">
+            <div>
+              <dt>Runtime</dt>
+              <dd>Pure Rust + egui</dd>
+            </div>
+            <div>
+              <dt>Built-in Coats</dt>
+              <dd>7 Editable Presets</dd>
+            </div>
+            <div>
+              <dt>Platforms</dt>
+              <dd>AppImage · Zip · macOS Coming Soon</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-stage" aria-label="Interactive iMew cat preview">
+          <div class="stage-card">
+            <div class="stage-top">
+              <span class="stage-caption" id="cat-state-caption">Idle · Click the cat to pet</span>
+              <span class="stage-preset-label" id="cat-preset-label">Black cat</span>
+            </div>
+
+            <button class="cat-button" id="interactive-cat" type="button" aria-label="Pet iMew cat">
+              <div class="speech-bubble" id="cat-bubble" aria-live="polite">Purring quietly…</div>
+              <svg class="cat-svg" id="cat-svg" viewBox="0 0 180 160" width="240" height="214" role="img" aria-label="Pixel-style desktop cat preview">
+                <g class="cat-tail" id="cat-tail">
+                  <path d="M126 112 h18 v-10 h10 v-22 h-10 v14 h-8 v8 h-10 z" class="cat-fill-base" />
+                  <path d="M144 80 h10 v14 h-10 z" class="cat-fill-spot-a" />
+                </g>
+                <g class="cat-body-group" id="cat-body-group">
+                  <rect x="48" y="88" width="84" height="44" rx="14" class="cat-fill-base" />
+                  <path d="M58 94 h22 v20 h-22 z" class="cat-fill-spot-a" />
+                  <path d="M98 100 h20 v22 h-20 z" class="cat-fill-spot-b" />
+                  <rect x="52" y="124" width="20" height="16" rx="7" class="cat-fill-base cat-paw-l" />
+                  <rect x="108" y="124" width="20" height="16" rx="7" class="cat-fill-base cat-paw-r" />
+                </g>
+                <g class="cat-head-group" id="cat-head-group">
+                  <path d="M54 54 L62 24 L82 44 Z" class="cat-fill-base" />
+                  <path d="M126 54 L118 24 L98 44 Z" class="cat-fill-base" />
+                  <path d="M59 49 L64 31 L76 44 Z" class="cat-fill-ear-inner" />
+                  <path d="M121 49 L116 31 L104 44 Z" class="cat-fill-ear-inner" />
+                  <rect x="46" y="42" width="88" height="58" rx="22" class="cat-fill-base" />
+                  <path d="M50 48 h28 v24 h-28 z" class="cat-fill-spot-a" />
+                  <path d="M104 48 h24 v20 h-24 z" class="cat-fill-spot-b" />
+                  <g class="cat-eyes" id="cat-eyes">
+                    <ellipse cx="73" cy="70" rx="8.5" ry="9.5" class="cat-fill-eye-bg" />
+                    <ellipse cx="107" cy="70" rx="8.5" ry="9.5" class="cat-fill-eye-bg" />
+                    <ellipse cx="73" cy="70" rx="5.2" ry="6.2" class="cat-fill-eye pupil" id="pupil-left" />
+                    <ellipse cx="107" cy="70" rx="5.2" ry="6.2" class="cat-fill-eye pupil" id="pupil-right" />
+                    <circle cx="71" cy="67" r="1.8" fill="#FFFFFF" opacity="0.88" />
+                    <circle cx="105" cy="67" r="1.8" fill="#FFFFFF" opacity="0.88" />
+                  </g>
+                  <path d="M87 79 h6 l-3 4 z" fill="#E38B94" />
+                  <path d="M84 85 q3 4 6 0 q3 4 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="cat-mouth" />
+                  <g class="cat-paws-front">
+                    <rect x="64" y="92" width="16" height="14" rx="6" class="cat-fill-base cat-paw-typing-l" />
+                    <rect x="100" y="92" width="16" height="14" rx="6" class="cat-fill-base cat-paw-typing-r" />
+                  </g>
+                </g>
+                <g class="heart-burst" id="heart-burst" aria-hidden="true">
+                  <text x="84" y="20" font-size="16" fill="#D9536F">♥</text>
+                  <text x="116" y="34" font-size="13" fill="#D9772B">♥</text>
+                  <text x="52" y="34" font-size="12" fill="#D9536F">♥</text>
+                </g>
+              </svg>
+            </button>
+
+            <div class="mood-bar" role="group" aria-label="Simulate agent state">
+              <button type="button" class="mood-btn is-active" data-mood="idle">Idle</button>
+              <button type="button" class="mood-btn" data-mood="thinking">Thinking</button>
+              <button type="button" class="mood-btn" data-mood="working">Working</button>
+              <button type="button" class="mood-btn" data-mood="complete">Complete</button>
+              <button type="button" class="mood-btn" data-mood="notification">Alert</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="presets">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">01. Coats &amp; Patterns</p>
+          <h2>Seven built-in presets, fully editable pixel by pixel.</h2>
+          <p class="section-desc">
+            Select any coat below to dress the preview cat above. Every preset matches the exact embedded JSON files in <code>assets/patterns/</code>, and you can paint custom spots, eyes, and odd-eye colors right inside iMew.
+          </p>
+        </div>
+
+        <div class="preset-grid" id="preset-grid" role="group" aria-label="Cat coat presets"></div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">02. Everyday Companion</p>
+          <h2>Lightweight enough to stay open all day.</h2>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-wide">
+            <span class="bento-index">01</span>
+            <h3>Live typing paws &amp; global cursor tracking</h3>
+            <p>
+              Eyes follow your pointer gently across the screen while front paws tap whenever your AI coding agent edits files, runs tools, or submits a prompt. Move freely anywhere on screen without getting locked behind click-through.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-index">02</span>
+            <h3>Built-in pattern editor</h3>
+            <p>
+              Paint all nine cat parts—head, body, tail, ears, arms, and feet—with swatches, odd-eye toggles, and JSON import or export.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-index">03</span>
+            <h3>Pet, drag &amp; purr</h3>
+            <p>
+              Click or stroke gently to hear embedded purring and meow audio. Drag your cat straight to any corner of the desktop.
+            </p>
+          </article>
+
+          <article class="bento-card bento-wide">
+            <span class="bento-index">04</span>
+            <h3>Pomodoro timer &amp; reminders</h3>
+            <p>
+              Run calm focus sessions right from the desktop companion with break notifications and a quiet system tray menu—no browser tabs or extra windows competing for attention.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="agents">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">03. Agent Hooks</p>
+          <h2>Connects to your coding agents in two commands.</h2>
+          <p class="section-desc">
+            Native Rust CLI hooks reply in milliseconds over localhost and map agent lifecycle events directly to cat reactions—no Node.js background process required.
+          </p>
+        </div>
+
+        <div class="agents-layout">
+          <div class="agent-list">
+            <div class="agent-row">
+              <strong>Claude Code</strong>
+              <span>Session, prompt, tool, permission, error &amp; stop hooks</span>
+            </div>
+            <div class="agent-row">
+              <strong>Cursor</strong>
+              <span>Approval alerts for shell and MCP executions</span>
+            </div>
+            <div class="agent-row">
+              <strong>Antigravity</strong>
+              <span>Pre/post invocation, tool progress &amp; stop state hooks</span>
+            </div>
+            <div class="agent-row">
+              <strong>Codex &amp; Kiro</strong>
+              <span>Live session monitors built directly into the binary</span>
+            </div>
+          </div>
+
+          <div class="terminal-card">
+            <div class="terminal-header">
+              <span>Quick hook setup</span>
+              <button type="button" class="copy-btn" data-copy="imew install-hooks&#10;imew check-hooks">Copy</button>
+            </div>
+            <pre class="code-block"><code>imew install-hooks
+imew check-hooks</code></pre>
+            <p class="terminal-note">
+              Patches Claude Code, Cursor, and Antigravity configs safely and verifies each hook registration.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="install">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">04. Download &amp; Build</p>
+          <h2>Ready for Linux and Windows. macOS coming soon.</h2>
+          <p class="section-desc">
+            Grab a prebuilt binary from GitHub Releases (published automatically with <code>SHA256SUMS.txt</code> on every <code>v*</code> tag), or compile from source with Cargo.
+          </p>
+        </div>
+
+        <div class="install-shell">
+          <div class="os-tabs" role="tablist" aria-label="Operating system">
+            <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="linux">Linux</button>
+            <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="windows">Windows</button>
+            <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="macos">macOS (Coming Soon)</button>
+          </div>
+
+          <div class="os-panel is-active" data-panel="linux" role="tabpanel">
+            <div class="download-row">
+              <a class="dl-card" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">
+                <strong>AppImage (x86_64)</strong>
+                <span>iMew-linux-x86_64.AppImage</span>
+              </a>
+              <a class="dl-card" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">
+                <strong>Tarball (x86_64)</strong>
+                <span>iMew-linux-x86_64.tar.gz</span>
+              </a>
+            </div>
+            <div class="terminal-card">
+              <div class="terminal-header">
+                <span>Build from source (Linux Mint / Ubuntu / Debian)</span>
+                <button type="button" class="copy-btn" data-copy="git clone https://github.com/ishatxt/iMew.git&#10;cd iMew&#10;./scripts/install-linux.sh&#10;~/.local/bin/imew install-hooks&#10;~/.local/bin/imew">Copy</button>
+              </div>
+              <pre class="code-block"><code>git clone https://github.com/ishatxt/iMew.git
+cd iMew
+./scripts/install-linux.sh
+~/.local/bin/imew install-hooks
+~/.local/bin/imew</code></pre>
+              <p class="terminal-note">On Wayland sessions, run with <code>WINIT_UNIX_BACKEND=x11</code> for full overlay positioning and global hooks.</p>
+            </div>
+          </div>
+
+          <div class="os-panel" data-panel="windows" role="tabpanel" hidden>
+            <div class="download-row">
+              <a class="dl-card" href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">
+                <strong>Portable Zip (x86_64)</strong>
+                <span>iMew-windows-x86_64.zip</span>
+              </a>
+            </div>
+            <div class="terminal-card">
+              <div class="terminal-header">
+                <span>Build from source with Cargo</span>
+                <button type="button" class="copy-btn" data-copy="git clone https://github.com/ishatxt/iMew.git&#10;cd iMew&#10;cargo build --release">Copy</button>
+              </div>
+              <pre class="code-block"><code>git clone https://github.com/ishatxt/iMew.git
+cd iMew
+cargo build --release</code></pre>
+              <p class="terminal-note">Extract <code>iMew-windows-x86_64.zip</code> and launch <code>imew.exe</code> directly.</p>
+            </div>
+          </div>
+
+          <div class="os-panel" data-panel="macos" role="tabpanel" hidden>
+            <div class="download-row">
+              <div class="dl-card">
+                <strong>macOS (arm64 &amp; x86_64)</strong>
+                <span>Coming Soon</span>
+              </div>
+            </div>
+            <div class="terminal-card">
+              <div class="terminal-header">
+                <span>Build from source with Cargo</span>
+                <button type="button" class="copy-btn" data-copy="git clone https://github.com/ishatxt/iMew.git&#10;cd iMew&#10;cargo build --release">Copy</button>
+              </div>
+              <pre class="code-block"><code>git clone https://github.com/ishatxt/iMew.git
+cd iMew
+cargo build --release</code></pre>
+              <p class="terminal-note">macOS builds are coming soon. In the meantime, build from source with Cargo.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>iMew</strong>
+        <span>Built by <a href="https://github.com/ishatxt" target="_blank" rel="noopener noreferrer">ishatxt</a> · Pure native Rust</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/ishatxt/iMew" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/ishatxt/iMew/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="#top">Back to top</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./animations.js" defer></script>
+</body>
+</html>

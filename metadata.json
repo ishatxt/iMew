@@ -1,0 +1,5 @@
+{
+  "name": "iMew",
+  "description": "Interactive pixel cat desktop companion with cursor tracking, typing and scroll reactions, reminders, Pomodoro timer, and a live pattern editor.",
+  "requestFramePermissions": []
+}
